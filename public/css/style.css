@@ -91,3 +91,5 @@ details.faq{background:var(--card);border:1px solid var(--line);border-radius:12
 .tag.refunded,.tag.canceled{background:#4c1d1d;color:#fca5a5}
 
 .cover .ph{width:56px;height:56px;opacity:.9}.btn.green{background:#10B981;color:#04281d}.hero h1,.pgrid h1,h2{letter-spacing:-.03em}
+
+.badge.soldout{background:#B42318;color:#fff}.pcard.so .cover img,.pcard.so .cover .ph{opacity:.45;filter:grayscale(.6)}.btn.off,.btn[aria-disabled=true]{background:var(--card2);color:var(--mut);cursor:not-allowed;pointer-events:none}

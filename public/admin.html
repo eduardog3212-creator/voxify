@@ -124,7 +124,7 @@ function products(edit) {
   $('#tab').onclick = e => { const id = e.target.dataset.e; if (id) products(PR.find(p => p.id == id)); };
 }
 function productForm(p) {
-  p = p || { title: '', description: '', details: '', benefits: '', price_cents: 0, compare_price_cents: 0, category: 'Geral', badge: '', cover: '', delivery_link: '', delivery_note: '', video_url: '', card_link: '', faq: '[]', testimonials: '[]', guarantee_days: 7, bump_product_id: null, active: true, sort: 0 };
+  p = p || { title: '', description: '', details: '', benefits: '', price_cents: 0, compare_price_cents: 0, category: 'Geral', badge: '', cover: '', delivery_link: '', delivery_note: '', video_url: '', card_link: '', faq: '[]', testimonials: '[]', guarantee_days: 7, bump_product_id: null, active: true, sort: 0, sold_out: false };
   const faq = parseArr(p.faq).map(x => x.q + ' | ' + x.a).join('\n'), tes = parseArr(p.testimonials).map(x => x.name + ' | ' + x.text).join('\n');
   $('#tab').innerHTML = `<div class="card" style="max-width:760px"><h2>${p.id ? 'Editar' : 'Novo'} produto</h2>
   ${fld('Título', 't', p.title)}
@@ -140,7 +140,7 @@ function productForm(p) {
   <h2 style="margin-top:22px">Entrega 🔒</h2><p class="mut">Só aparece para o cliente depois que você confirmar o pagamento.</p>
   ${fld('Link de entrega (Drive, Mega, Dropbox, área de membros…)', 'dl', p.delivery_link, 'placeholder="https://"')}${area('Instruções de acesso (opcional)', 'dn', p.delivery_note, 60)}
   ${fld('Link de pagamento com cartão (opcional)', 'cl', p.card_link, 'placeholder="https://"')}
-  <div class="two"><div>${fld('Ordem na vitrine (maior primeiro)', 'so', p.sort, 'type="number"')}</div><div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="ac" style="width:auto" ${p.active ? 'checked' : ''}>Produto ativo na loja</label></div></div>
+  <div class="two"><div>${fld('Ordem na vitrine (maior primeiro)', 'so', p.sort, 'type="number"')}</div><div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="ac" style="width:auto" ${p.active ? 'checked' : ''}>Produto ativo na loja</label><label style="display:flex;gap:8px;align-items:center;color:var(--txt);margin-top:8px"><input type="checkbox" id="so2" style="width:auto" ${p.sold_out ? 'checked' : ''}>Marcar como esgotado</label></div></div>
   <div class="err" id="err"></div><div class="actions" style="margin-top:18px"><button class="btn" id="sv">Salvar</button><button class="btn ghost" id="cn">Cancelar</button>${p.id ? '<button class="btn danger" id="rm">Excluir</button>' : ''}</div></div>`;
   let cover = p.cover;
   $('#cv').onchange = async e => { const f = e.target.files[0]; if (!f) return; const r = await fileToBase64(f, 800, 0.75); cover = 'data:' + r.mime + ';base64,' + r.data; $('#cvp').src = cover; $('#cvp').classList.remove('hide'); };
@@ -151,7 +151,7 @@ function productForm(p) {
     try {
       await post('product', { id: p.id, title: $('#t').value, price_cents: money($('#pr').value), compare_price_cents: money($('#cm').value), category: $('#c').value, badge: $('#b').value, description: $('#d').value, benefits: $('#bn').value, details: $('#de').value,
         cover, video_url: $('#vd').value, testimonials: JSON.stringify(lines('#ts').map(([name, text]) => ({ name, text }))), faq: JSON.stringify(lines('#fq').map(([q, a]) => ({ q, a }))),
-        guarantee_days: +$('#g').value, bump_product_id: $('#bp').value || null, delivery_link: $('#dl').value, delivery_note: $('#dn').value, card_link: $('#cl').value, sort: +$('#so').value, active: $('#ac').checked });
+        guarantee_days: +$('#g').value, bump_product_id: $('#bp').value || null, delivery_link: $('#dl').value, delivery_note: $('#dn').value, card_link: $('#cl').value, sort: +$('#so').value, active: $('#ac').checked, sold_out: $('#so2').checked });
       toast('Salvo!'); await reload(); T = 'products'; draw();
     } catch (e) { $('#err').textContent = e.message; }
   };

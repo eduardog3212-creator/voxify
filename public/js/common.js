@@ -76,4 +76,4 @@ function fileToBase64(file, max = 1600, q = 0.82) {
     img.src = u;
   });
 }
-const coverHtml = p => `<div class="cover">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : SYMBOL.replace('<svg', '<svg class="ph"')}${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}</div>`;
+const coverHtml = p => `<div class="cover">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : SYMBOL.replace('<svg', '<svg class="ph"')}${p.sold_out ? '<span class="badge soldout">Esgotado</span>' : p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}</div>`;

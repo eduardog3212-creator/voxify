@@ -87,8 +87,8 @@ module.exports = async (req, res) => {
       const title = String(b.title || '').trim(); if (!title) return res.status(400).json({ error: 'Informe o título' });
       const v = [title, String(b.description || ''), Math.round(+b.price_cents || 0), Math.round(+b.compare_price_cents || 0), String(b.category || 'Geral'), String(b.cover || ''), String(b.badge || ''),
         String(b.delivery_link || ''), String(b.delivery_note || ''), String(b.details || ''), String(b.benefits || ''), jsonArr(b.faq), jsonArr(b.testimonials), String(b.video_url || ''),
-        String(b.card_link || ''), b.bump_product_id ? +b.bump_product_id : null, Math.max(0, +b.guarantee_days || 0), b.active !== false, +b.sort || 0];
-      const cols = ['title', 'description', 'price_cents', 'compare_price_cents', 'category', 'cover', 'badge', 'delivery_link', 'delivery_note', 'details', 'benefits', 'faq', 'testimonials', 'video_url', 'card_link', 'bump_product_id', 'guarantee_days', 'active', 'sort'];
+        String(b.card_link || ''), b.bump_product_id ? +b.bump_product_id : null, Math.max(0, +b.guarantee_days || 0), b.active !== false, +b.sort || 0, !!b.sold_out];
+      const cols = ['title', 'description', 'price_cents', 'compare_price_cents', 'category', 'cover', 'badge', 'delivery_link', 'delivery_note', 'details', 'benefits', 'faq', 'testimonials', 'video_url', 'card_link', 'bump_product_id', 'guarantee_days', 'active', 'sort', 'sold_out'];
       if (b.id) { await sql(`UPDATE products SET ${cols.map((c, i) => c + '=$' + (i + 1)).join(',')} WHERE id=$${cols.length + 1}`, [...v, b.id]); return res.status(200).json({ ok: true }); }
       let slug = slugify(title); if ((await sql('SELECT 1 FROM products WHERE slug=$1', [slug])).length) slug += '-' + Math.random().toString(36).slice(2, 6);
       const row = await sql(`INSERT INTO products (${cols.join(',')},slug) VALUES (${cols.map((_, i) => '$' + (i + 1)).join(',')},$${cols.length + 1}) RETURNING id`, [...v, slug]);

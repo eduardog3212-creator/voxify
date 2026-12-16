@@ -10,6 +10,7 @@ const quote = async () => { try { Q = await api('/api/store?r=quote', { method: 
 (async () => {
   S = await loadSettings(); mountChrome(S, { minimal: true });
   try { P = await api('/api/store?r=product&slug=' + encodeURIComponent(slug)); } catch { return $('#co').innerHTML = '<div class="empty" style="grid-column:1/-1">Produto não encontrado. <a href="/" style="color:var(--link)">Voltar</a></div>'; }
+  if (P.sold_out) return $('#co').innerHTML = '<div class="empty" style="grid-column:1/-1">Este produto está esgotado no momento. <a href="/" style="color:var(--link)">Voltar à loja</a></div>';
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.ORDER) { ORDER = d.ORDER; STEP = d.STEP; REC = d.REC; } } catch {}
   await quote(); track('checkout', P.price_cents); render();
 })();

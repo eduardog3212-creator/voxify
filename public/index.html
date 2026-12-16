@@ -12,7 +12,7 @@
   const draw=()=>{
     $('#chips').innerHTML=cats.length>2?cats.map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join(''):'';
     const f=list.filter(p=>(cat==='Todos'||p.category===cat)&&(p.title+' '+p.description).toLowerCase().includes(q));
-    $('#grid').innerHTML=f.length?f.map(p=>`<a class="pcard" href="/produto/${esc(p.slug)}">${coverHtml(p)}<div class="pbody"><small>${esc(p.category)}</small><h3>${esc(p.title)}</h3><div class="price">${brl(p.price_cents)}${p.compare_price_cents>p.price_cents?`<span class="old">${brl(p.compare_price_cents)}</span>`:''}</div></div></a>`).join(''):'<div class="empty" style="grid-column:1/-1">Nenhum produto encontrado.</div>';
+    $('#grid').innerHTML=f.length?f.map(p=>`<a class="pcard${p.sold_out?' so':''}" href="/produto/${esc(p.slug)}">${coverHtml(p)}<div class="pbody"><small>${esc(p.category)}</small><h3>${esc(p.title)}</h3><div class="price">${p.sold_out?'<span class="mut">Esgotado</span>':brl(p.price_cents)}${!p.sold_out&&p.compare_price_cents>p.price_cents?`<span class="old">${brl(p.compare_price_cents)}</span>`:''}</div></div></a>`).join(''):'<div class="empty" style="grid-column:1/-1">Nenhum produto encontrado.</div>';
   };
   $('#chips').onclick=e=>{const c=e.target.dataset.c;if(c){cat=c;draw()}};
   $('#q').oninput=e=>{q=e.target.value.toLowerCase().trim();draw()}; draw();

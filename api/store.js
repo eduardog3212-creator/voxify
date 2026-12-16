@@ -3,13 +3,14 @@ const crypto = require('crypto');
 const { getSql } = require('../lib/db');
 const { getSettings, validCpf } = require('../lib/util');
 const mp = require('../lib/mp');
-const PUB = 'id,slug,title,description,price_cents,compare_price_cents,category,cover,badge,details,benefits,faq,testimonials,video_url,card_link,bump_product_id,guarantee_days';
+const PUB = 'id,slug,title,description,price_cents,compare_price_cents,category,cover,badge,details,benefits,faq,testimonials,video_url,card_link,bump_product_id,guarantee_days,sold_out';
 
 async function quote(sql, { product_id, bump, coupon }) {
-  const p = (await sql('SELECT id,title,price_cents,bump_product_id FROM products WHERE active AND id=$1', [product_id]))[0];
+  const p = (await sql('SELECT id,title,price_cents,bump_product_id,sold_out FROM products WHERE active AND id=$1', [product_id]))[0];
   if (!p) throw Object.assign(new Error('Produto não encontrado'), { status: 404 });
+  if (p.sold_out) throw Object.assign(new Error('Este produto está esgotado no momento.'), { status: 400 });
   let b = null;
-  if (bump && p.bump_product_id) b = (await sql('SELECT id,title,price_cents FROM products WHERE active AND id=$1', [p.bump_product_id]))[0] || null;
+  if (bump && p.bump_product_id) b = (await sql('SELECT id,title,price_cents FROM products WHERE active AND NOT COALESCE(sold_out,false) AND id=$1', [p.bump_product_id]))[0] || null;
   const subtotal = p.price_cents + (b ? b.price_cents : 0);
   let discount = 0, c = null, msg = '';
   if (coupon) {
@@ -32,7 +33,7 @@ module.exports = async (req, res) => {
     if (r === 'product') {
       const p = (await sql(`SELECT ${PUB} FROM products WHERE active AND slug=$1`, [req.query.slug]))[0];
       if (!p) return res.status(404).json({ error: 'Produto não encontrado' });
-      p.bump = p.bump_product_id ? (await sql('SELECT id,title,description,price_cents,cover FROM products WHERE active AND id=$1', [p.bump_product_id]))[0] || null : null;
+      p.bump = p.bump_product_id ? (await sql('SELECT id,title,description,price_cents,cover FROM products WHERE active AND NOT COALESCE(sold_out,false) AND id=$1', [p.bump_product_id]))[0] || null : null;
       return res.status(200).json(p);
     }
     if (r === 'quote' && req.method === 'POST') {

@@ -20,7 +20,7 @@ const arr=v=>{try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[]}catch
     ${faq.length?`<h2 style="margin:20px 0 8px">Perguntas frequentes</h2>${faq.map(f=>`<details class="faq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}`:''}</div>
     <aside class="buybox card"><small class="mut">${esc(p.category)}</small>
     <div class="big">${brl(p.price_cents)}${off?`<span class="off">-${off}%</span>`:''}</div>${off?`<div class="mut">de <span style="text-decoration:line-through">${brl(p.compare_price_cents)}</span></div>`:''}
-    <div class="mut">pagamento único via Pix</div><a class="btn block" style="margin-top:18px" href="/comprar/${esc(p.slug)}">Comprar agora</a>
+    <div class="mut">${p.sold_out?'indisponível no momento':'pagamento único via Pix'}</div>${p.sold_out?'<a class="btn block off" style="margin-top:18px" aria-disabled="true">Esgotado</a>':`<a class="btn block" style="margin-top:18px" href="/comprar/${esc(p.slug)}">Comprar agora</a>`}
     <div class="sec"><span>Pagamento seguro via Pix</span><span>Envie o comprovante e receba o acesso pelo WhatsApp</span>${p.guarantee_days>0?`<span>Garantia de ${p.guarantee_days} dias</span>`:''}</div></aside></div>`;
   }catch(e){$('#m').innerHTML='<div class="empty">Produto não encontrado. <a href="/" style="color:var(--link)">Voltar à loja</a></div>'}
 })();
