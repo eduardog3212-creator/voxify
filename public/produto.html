@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title></title><link rel="stylesheet" href="/css/style.css"></head><body>
+<title></title><link rel="stylesheet" href="/css/style.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#0E0A2B"></head><body>
 <div id="hdr"></div><main class="wrap" id="m"><div class="empty">Carregando…</div></main><div id="ftr"></div>
 <script src="/js/common.js"></script><script>
 const yt=u=>{const m=/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec(u||'');return m?`https://www.youtube.com/embed/${m[1]}`:''};
@@ -22,6 +22,6 @@ const arr=v=>{try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[]}catch
     <div class="big">${brl(p.price_cents)}${off?`<span class="off">-${off}%</span>`:''}</div>${off?`<div class="mut">de <span style="text-decoration:line-through">${brl(p.compare_price_cents)}</span></div>`:''}
     <div class="mut">pagamento único via Pix</div><a class="btn block" style="margin-top:18px" href="/comprar/${esc(p.slug)}">Comprar agora</a>
     <div class="sec"><span>Pagamento seguro via Pix</span><span>Envie o comprovante e receba o acesso pelo WhatsApp</span>${p.guarantee_days>0?`<span>Garantia de ${p.guarantee_days} dias</span>`:''}</div></aside></div>`;
-  }catch(e){$('#m').innerHTML='<div class="empty">Produto não encontrado. <a href="/" style="color:var(--accent)">Voltar à loja</a></div>'}
+  }catch(e){$('#m').innerHTML='<div class="empty">Produto não encontrado. <a href="/" style="color:var(--link)">Voltar à loja</a></div>'}
 })();
 </script></body></html>

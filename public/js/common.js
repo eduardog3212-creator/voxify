@@ -8,6 +8,7 @@ async function api(path, opts = {}) {
   return j;
 }
 function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+const SYMBOL = '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M10 14 L24 38" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M24 38 L40 8" stroke="#34E0A1" stroke-width="9" stroke-linecap="round"/></svg>';
 let SETTINGS = {};
 try { const r = new URLSearchParams(location.search).get('ref'); if (r) localStorage.setItem('ref', r.slice(0, 40)); } catch {}
 const getRef = () => { try { return localStorage.getItem('ref') || ''; } catch { return ''; } };
@@ -33,7 +34,7 @@ function track(evt, value) {
 // Cabeçalho, rodapé e botão flutuante de WhatsApp
 function mountChrome(s, opts = {}) {
   const num = (s.whatsapp || '').replace(/\D/g, '');
-  const logo = s.logo ? `<img src="${esc(s.logo)}" alt="" style="height:30px;width:auto;border-radius:6px">` : `<i>${esc((s.store_name || 'L')[0].toUpperCase())}</i>`;
+  const logo = s.logo ? `<img src="${esc(s.logo)}" alt="">` : SYMBOL;
   const h = $('#hdr'); if (h) h.outerHTML = `${s.announce ? `<div class="announce">${esc(s.announce)}</div>` : ''}<header class="top"><div class="wrap"><a class="logo" href="/">${logo}<span>${esc(s.store_name)}</span></a>
     <nav class="nav">${opts.minimal ? '<span class="mut">🔒 Compra segura</span>' : `<a href="/pedido">Meu pedido</a>${num ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${num}">WhatsApp</a>` : ''}`}</nav></div></header>`;
   const f = $('#ftr'); if (f) f.outerHTML = `<footer><div class="wrap"><div class="flinks"><a href="/pagina/termos">Termos de uso</a><a href="/pagina/privacidade">Privacidade</a><a href="/pagina/garantia">Garantia e reembolso</a><a href="/pedido">Acompanhar pedido</a>${s.instagram ? `<a target="_blank" rel="noopener" href="https://instagram.com/${esc(s.instagram.replace('@', ''))}">Instagram</a>` : ''}${s.support_email ? `<a href="mailto:${esc(s.support_email)}">${esc(s.support_email)}</a>` : ''}</div>
@@ -75,4 +76,4 @@ function fileToBase64(file, max = 1600, q = 0.82) {
     img.src = u;
   });
 }
-const coverHtml = p => `<div class="cover">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : '🛍️'}${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}</div>`;
+const coverHtml = p => `<div class="cover">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : SYMBOL.replace('<svg', '<svg class="ph"')}${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}</div>`;

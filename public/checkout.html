@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Finalizar compra</title><link rel="stylesheet" href="/css/style.css"></head><body>
+<title>Finalizar compra</title><link rel="stylesheet" href="/css/style.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#0E0A2B"></head><body>
 <div id="hdr"></div><div class="co" id="co"><div class="empty" style="grid-column:1/-1">Carregando…</div></div>
 <script src="/js/qr.js"></script><script src="/js/common.js"></script><script>
 let S, P, ORDER, STEP = 1, REC = null, BUMP = false, COUPON = '', Q = null;
@@ -9,7 +9,7 @@ const quote = async () => { try { Q = await api('/api/store?r=quote', { method: 
 
 (async () => {
   S = await loadSettings(); mountChrome(S, { minimal: true });
-  try { P = await api('/api/store?r=product&slug=' + encodeURIComponent(slug)); } catch { return $('#co').innerHTML = '<div class="empty" style="grid-column:1/-1">Produto não encontrado. <a href="/" style="color:var(--accent)">Voltar</a></div>'; }
+  try { P = await api('/api/store?r=product&slug=' + encodeURIComponent(slug)); } catch { return $('#co').innerHTML = '<div class="empty" style="grid-column:1/-1">Produto não encontrado. <a href="/" style="color:var(--link)">Voltar</a></div>'; }
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.ORDER) { ORDER = d.ORDER; STEP = d.STEP; REC = d.REC; } } catch {}
   await quote(); track('checkout', P.price_cents); render();
 })();
