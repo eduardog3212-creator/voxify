@@ -1,0 +1,11 @@
+{
+  "outputDirectory": "public",
+  "functions": { "api/*.js": { "maxDuration": 15 } },
+  "rewrites": [
+    { "source": "/produto/:slug", "destination": "/produto.html" },
+    { "source": "/comprar/:slug", "destination": "/checkout.html" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/pedido", "destination": "/pedido.html" },
+    { "source": "/pagina/:key", "destination": "/pagina.html" }
+  ]
+}

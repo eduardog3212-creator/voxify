@@ -1,0 +1,8 @@
+{
+  "name": "loja-multitracks",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "dev": "node dev.js" },
+  "dependencies": { "@neondatabase/serverless": "^0.10.4" },
+  "devDependencies": { "@electric-sql/pglite": "^0.2.17", "qrcode-generator": "^1.4.4" }
+}

@@ -1,0 +1,11 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title></title><link rel="stylesheet" href="/css/style.css"></head><body>
+<div id="hdr"></div><main><article class="prose" id="a"></article></main><div id="ftr"></div>
+<script src="/js/common.js"></script><script>
+(async()=>{
+  const s=await loadSettings(); mountChrome(s); const k=location.pathname.split('/').pop();
+  const m={termos:['Termos de uso',s.terms],privacidade:['Política de privacidade',s.privacy],garantia:['Garantia e reembolso',s.refund]}[k];
+  document.title=m?m[0]:'Página';
+  $('#a').innerHTML=m?`<h1>${esc(m[0])}</h1>${esc(m[1])}`:'<h1>Página não encontrada</h1>';
+})();
+</script></body></html>

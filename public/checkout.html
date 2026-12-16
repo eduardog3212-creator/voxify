@@ -1,0 +1,126 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finalizar compra</title><link rel="stylesheet" href="/css/style.css"></head><body>
+<div id="hdr"></div><div class="co" id="co"><div class="empty" style="grid-column:1/-1">Carregando…</div></div>
+<script src="/js/qr.js"></script><script src="/js/common.js"></script><script>
+let S, P, ORDER, STEP = 1, REC = null, BUMP = false, COUPON = '', Q = null;
+const slug = decodeURIComponent(location.pathname.split('/').pop()), KEY = 'order_' + slug;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ORDER, STEP, REC })); } catch {} };
+const quote = async () => { try { Q = await api('/api/store?r=quote', { method: 'POST', body: { product_id: P.id, bump: BUMP, coupon: COUPON } }); } catch { Q = null; } return Q; };
+
+(async () => {
+  S = await loadSettings(); mountChrome(S, { minimal: true });
+  try { P = await api('/api/store?r=product&slug=' + encodeURIComponent(slug)); } catch { return $('#co').innerHTML = '<div class="empty" style="grid-column:1/-1">Produto não encontrado. <a href="/" style="color:var(--accent)">Voltar</a></div>'; }
+  try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.ORDER) { ORDER = d.ORDER; STEP = d.STEP; REC = d.REC; } } catch {}
+  await quote(); track('checkout', P.price_cents); render();
+})();
+
+function summary() {
+  const t = ORDER && STEP > 1 ? { subtotal: ORDER.subtotal ?? ORDER.price_cents, discount: ORDER.discount || 0, total: ORDER.price_cents } : (Q || { subtotal: P.price_cents, discount: 0, total: P.price_cents });
+  return `<aside class="card summary" style="align-self:start"><h2>Resumo</h2>${coverHtml(P)}
+    <div class="row" style="margin-top:12px"><span>${esc(P.title)}</span><b>${brl(P.price_cents)}</b></div>
+    ${(STEP === 1 ? BUMP : ORDER?.bump) && P.bump ? `<div class="row"><span>${esc(P.bump.title)}</span><b>${brl(P.bump.price_cents)}</b></div>` : ''}
+    ${t.discount ? `<div class="row" style="color:var(--ok)"><span>Desconto</span><b>-${brl(t.discount)}</b></div>` : ''}
+    <div class="row total"><span>Total</span><span>${brl(t.total)}</span></div>
+    <p class="mut" style="margin-top:10px">Pagamento via Pix · acesso liberado após a confirmação${P.guarantee_days > 0 ? ' · garantia de ' + P.guarantee_days + ' dias' : ''}</p></aside>`;
+}
+function render() {
+  const bar = `<div class="steps">${[1, 2, 3, 4].map(i => `<div class="${i <= STEP ? 'on' : ''}"></div>`).join('')}</div>`;
+  $('#co').innerHTML = `<section class="card">${bar}<div id="step"></div></section><div id="side">${summary()}</div>`;
+  [null, step1, step2, step3, step4][STEP]();
+}
+const refreshSide = () => { $('#side').innerHTML = summary(); };
+
+function step1() {
+  const o = ORDER || {};
+  $('#step').innerHTML = `<h2>1. Seus dados</h2><p class="mut">Usamos esses dados para identificar o pedido e liberar o seu acesso.</p>
+  ${S.checkout_notice ? `<div class="note">${esc(S.checkout_notice)}</div>` : ''}
+  <label>Nome completo</label><input id="n" autocomplete="name" value="${esc(o.name || '')}">
+  <label>WhatsApp (com DDD)</label><input id="w" inputmode="tel" autocomplete="tel" placeholder="(14) 99999-9999" value="${esc(o.whatsapp || '')}">
+  <label>E-mail</label><input id="e" type="email" autocomplete="email" value="${esc(o.email || '')}">
+  ${S.require_cpf === '1' ? `<label>CPF</label><input id="cpf" inputmode="numeric" placeholder="000.000.000-00" value="${esc(o.cpf || '')}">` : ''}
+  ${P.bump ? `<div class="bump"><label><input type="checkbox" id="bp" ${BUMP ? 'checked' : ''}><span><b>🔥 Oferta especial: adicione "${esc(P.bump.title)}" por apenas ${brl(P.bump.price_cents)}</b><br><span class="mut">${esc(P.bump.description || '')}</span></span></label></div>` : ''}
+  <label>Cupom de desconto</label><div class="cp"><input id="cp" placeholder="Tem um cupom?" value="${esc(COUPON)}"><button class="btn ghost" id="ap" type="button">Aplicar</button></div><div id="cm"></div>
+  <div class="err" id="err"></div><button class="btn block" style="margin-top:18px" id="go">Continuar para o pagamento</button>`;
+  if (P.bump) $('#bp').onchange = async e => { BUMP = e.target.checked; await quote(); refreshSide(); };
+  $('#ap').onclick = async () => {
+    COUPON = $('#cp').value.trim(); await quote(); refreshSide();
+    $('#cm').innerHTML = COUPON && Q ? `<div class="${Q.coupon_ok ? 'ok' : 'err'}">${esc(Q.msg)}</div>` : '';
+  };
+  $('#go').onclick = async () => {
+    const b = $('#go'); b.disabled = true; $('#err').textContent = '';
+    try {
+      const body = { product_id: P.id, bump: BUMP, coupon: Q && Q.coupon_ok ? COUPON : '', ref: getRef(), name: $('#n').value, whatsapp: $('#w').value, email: $('#e').value, cpf: $('#cpf') ? $('#cpf').value : '' };
+      const r = await api('/api/store?r=order', { method: 'POST', body });
+      track('lead', r.price_cents);
+      ORDER = { ...r, name: body.name.trim(), whatsapp: body.whatsapp.replace(/\D/g, ''), email: body.email.trim(), cpf: body.cpf, bump: BUMP, subtotal: Q?.subtotal, discount: Q?.coupon_ok ? Q.discount : 0 };
+      if (r.free) { try { localStorage.removeItem(KEY); } catch {} return location.href = `/pedido?c=${r.code}&t=${r.token}`; }
+      STEP = 2; save(); render();
+    } catch (e) { $('#err').textContent = e.message; b.disabled = false; }
+  };
+}
+
+function step2() {
+  track('pay_info', ORDER.price_cents);
+  if (!S.pix_key) { $('#step').innerHTML = '<h2>Pagamento indisponível</h2><p class="mut">A chave Pix da loja ainda não foi configurada. Fale com o vendedor pelo WhatsApp.</p>'; return; }
+  const payload = pixPayload({ key: S.pix_key, name: S.pix_name || S.store_name, city: S.pix_city || 'BRASIL', amountCents: ORDER.price_cents, txid: ORDER.code });
+  $('#step').innerHTML = `<h2>2. Pague com Pix</h2><p class="mut">Abra o app do seu banco, escolha <b>Pix → Ler QR Code</b> e confirme o valor de <b>${brl(ORDER.price_cents)}</b>.</p>
+  <div class="qrbox">${qrSvg(payload)}</div>
+  <label>Ou use o Pix copia e cola</label><div class="copy"><input id="pc" readonly value="${esc(payload)}"><button class="btn sm" id="cp">Copiar</button></div>
+  <div class="note">Pedido <b>#${esc(ORDER.code)}</b> · Favorecido: <b>${esc(S.pix_name || S.store_name)}</b></div>
+  <button class="btn block green" id="paid">Já paguei, enviar comprovante</button>
+  ${P.card_link ? `<a class="btn ghost block" style="margin-top:10px" target="_blank" rel="noopener" href="${esc(P.card_link)}">💳 Prefere pagar no cartão?</a>` : ''}`;
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(payload); } catch { $('#pc').select(); document.execCommand('copy'); } toast('Código Pix copiado!'); };
+  $('#paid').onclick = () => { STEP = 3; save(); render(); };
+}
+
+function step3() {
+  $('#step').innerHTML = `<h2>3. Envie o comprovante</h2><p class="mut">Anexe o print ou PDF do comprovante do Pix.</p>
+  <label class="drop" id="drop" style="display:block">📎 Toque para escolher o comprovante<input id="f" type="file" accept="image/*,application/pdf" hidden></label>
+  <img id="pv" class="preview hide" alt=""><div class="err" id="err"></div>
+  <button class="btn block" style="margin-top:16px" id="send" disabled>Enviar comprovante</button>
+  <button class="btn ghost block" style="margin-top:10px" id="back">← Voltar ao QR Code</button>`;
+  let cur = null;
+  $('#back').onclick = () => { STEP = 2; save(); render(); };
+  $('#f').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; $('#err').textContent = '';
+    try { cur = await fileToBase64(f); } catch (x) { cur = null; $('#send').disabled = true; return $('#err').textContent = x.message; }
+    $('#drop').firstChild.textContent = '✅ ' + f.name; $('#send').disabled = false;
+    if (cur.mime.startsWith('image')) { $('#pv').src = URL.createObjectURL(cur.blob); $('#pv').classList.remove('hide'); } else $('#pv').classList.add('hide');
+  };
+  $('#send').onclick = async () => {
+    const b = $('#send'); b.disabled = true; b.textContent = 'Enviando…';
+    try {
+      await api('/api/store?r=receipt', { method: 'POST', body: { code: ORDER.code, token: ORDER.token, mime: cur.mime, data: cur.data } });
+      REC = { mime: cur.mime, data: cur.data.length < 1_500_000 ? cur.data : null }; window._blob = cur.blob; STEP = 4; save(); render();
+    } catch (x) { $('#err').textContent = x.message; b.disabled = false; b.textContent = 'Enviar comprovante'; }
+  };
+}
+
+function step4() {
+  $('#step').innerHTML = `<div class="center"><div style="font-size:54px">✅</div><h2>Comprovante recebido!</h2>
+  <p class="mut">Agora é só pedir o seu link pelo WhatsApp. Ele vai com o comprovante anexado para agilizar a liberação.</p></div>
+  <button class="btn block green" style="margin-top:20px" id="wa">💬 Enviar comprovante e pedir meu link no WhatsApp</button>
+  <p class="mut center" id="hint" style="margin-top:12px"></p>
+  <a class="btn ghost block" style="margin-top:14px" href="/pedido?c=${esc(ORDER.code)}&t=${esc(ORDER.token)}">Acompanhar meu pedido</a>
+  <button class="btn ghost block" style="margin-top:10px" id="new">Fazer outra compra</button>`;
+  const msg = `Olá! Acabei de pagar o pedido #${ORDER.code} (${ORDER.product_title} — ${brl(ORDER.price_cents)}).\nSegue o comprovante. Pode me enviar o link do que comprei, por favor?\n\nNome: ${ORDER.name}`;
+  const num = (S.whatsapp || '').replace(/\D/g, '');
+  const mkFile = () => {
+    const blob = window._blob || (REC?.data ? new Blob([Uint8Array.from(atob(REC.data), c => c.charCodeAt(0))], { type: REC.mime }) : null);
+    return blob ? new File([blob], 'comprovante-' + ORDER.code + (REC.mime === 'application/pdf' ? '.pdf' : '.jpg'), { type: REC.mime }) : null;
+  };
+  $('#wa').onclick = async () => {
+    if (!num) return toast('WhatsApp da loja não configurado.');
+    const file = mkFile();
+    // Celular: abre o compartilhamento com o comprovante anexado (escolha WhatsApp → contato da loja)
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], text: msg }); $('#hint').textContent = 'Se o WhatsApp abriu sem a conversa da loja, procure o contato e envie.'; return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    // Computador: abre a conversa com a mensagem pronta e baixa o comprovante para anexar
+    if (file) { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); }
+    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank');
+    $('#hint').textContent = 'A conversa abriu com a mensagem pronta. Anexe o comprovante que foi baixado no seu aparelho.';
+  };
+  $('#new').onclick = () => { try { localStorage.removeItem(KEY); } catch {} location.href = '/'; };
+}
+</script></body></html>

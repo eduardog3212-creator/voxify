@@ -1,0 +1,224 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/css/style.css"></head><body>
+<header class="top"><div class="wrap"><a class="logo" href="/"><i>⚙️</i><span>Painel · <span data-store>Loja</span></span></a><div class="actions"><span class="mut" id="who"></span><button class="btn ghost sm hide" id="out">Sair</button></div></div></header>
+<main class="wrap" id="app"></main>
+<script src="/js/common.js"></script><script>
+let ME, PR = [], OR = [], ST = {}, CP = [], AF = [], TM = [], STATS = null, T = 'dashboard', F = { status: 'all', q: '' };
+const STL = { pending: 'Aguardando pagamento', receipt_sent: 'Comprovante enviado', paid: 'Pago', delivered: 'Link entregue', refunded: 'Reembolsado', canceled: 'Cancelado' };
+const dt = d => d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+const money = v => Math.round(parseFloat(String(v || '0').replace(/\./g, '').replace(',', '.')) * 100) || 0;
+const toBRL = c => (c / 100).toFixed(2).replace('.', ',');
+const wa = (n, m) => { n = String(n || '').replace(/\D/g, ''); if (n.length <= 11) n = '55' + n; return `https://wa.me/${n}?text=${encodeURIComponent(m)}`; };
+const fld = (l, id, v = '', extra = '') => `<label>${l}</label><input id="${id}" value="${esc(v)}" ${extra}>`;
+const area = (l, id, v = '', h = 90) => `<label>${l}</label><textarea id="${id}" style="min-height:${h}px">${esc(v)}</textarea>`;
+const owner = () => ME.role === 'owner';
+const A = p => '/api/admin?r=' + p;
+const post = (p, body) => api(A(p), { method: 'POST', body });
+const del = (p, id) => api(A(p) + '&id=' + id, { method: 'DELETE' });
+
+loadSettings().catch(() => {});
+(async () => { try { ME = await api(A('me')); await boot(); } catch { authScreen(); } })();
+$('#out').onclick = async () => { await api(A('logout')); location.reload(); };
+
+async function authScreen() {
+  $('#out').classList.add('hide'); $('#who').textContent = '';
+  const st = await api(A('state'));
+  if (st.needsSetup) {
+    $('#app').innerHTML = `<div class="card" style="max-width:440px;margin:50px auto"><h2>Criar acesso de administrador</h2><p class="mut">Primeiro acesso: crie a conta dona da loja.</p>
+    ${fld('Seu nome', 'nm')}${fld('E-mail', 'em', '', 'type="email"')}${fld('Senha (mín. 8 caracteres)', 'pw', '', 'type="password"')}${fld('Código de configuração (variável ADMIN_SETUP_CODE da Vercel)', 'cd', '', 'type="password"')}
+    <div class="err" id="err"></div><button class="btn block" style="margin-top:16px" id="go">Criar conta e entrar</button></div>`;
+    $('#go').onclick = async () => { try { await post('setup', { name: $('#nm').value, email: $('#em').value, password: $('#pw').value, code: $('#cd').value }); location.reload(); } catch (e) { $('#err').textContent = e.message; } };
+  } else {
+    $('#app').innerHTML = `<div class="card" style="max-width:400px;margin:70px auto"><h2>Entrar no painel</h2>${fld('E-mail', 'em', '', 'type="email" autofocus')}${fld('Senha', 'pw', '', 'type="password"')}
+    <div class="err" id="err"></div><button class="btn block" style="margin-top:16px" id="go">Entrar</button></div>`;
+    const go = async () => { try { await post('login', { email: $('#em').value, password: $('#pw').value }); location.reload(); } catch (e) { $('#err').textContent = e.message; } };
+    $('#go').onclick = go; $('#pw').onkeydown = e => e.key === 'Enter' && go();
+  }
+}
+async function boot() {
+  $('#out').classList.remove('hide'); $('#who').textContent = ME.name || ME.email;
+  const jobs = [api(A('orders')).then(r => OR = r)];
+  if (owner()) jobs.push(api(A('stats')).then(r => STATS = r), api(A('products')).then(r => PR = r), api(A('coupons')).then(r => CP = r), api(A('affiliates')).then(r => AF = r), api(A('settings')).then(r => ST = r), api(A('team')).then(r => TM = r));
+  await Promise.all(jobs); if (!owner() && T === 'dashboard') T = 'orders'; draw();
+}
+const reload = async () => { await boot(); };
+const awaiting = () => OR.filter(o => o.status === 'receipt_sent').length;
+const abandoned = () => OR.filter(o => o.status === 'pending' && !o.has_receipt && Date.now() - new Date(o.created_at) > 30 * 60000);
+
+function draw(sub) {
+  const tabs = owner() ? [['dashboard', '📊 Dashboard'], ['orders', '🧾 Pedidos'], ['abandoned', '🛒 Carrinhos abandonados'], ['customers', '👥 Clientes'], ['products', '📦 Produtos'], ['coupons', '🏷️ Cupons'], ['affiliates', '🤝 Afiliados'], ['settings', '⚙️ Configurações'], ['team', '🔑 Equipe'], ['account', '👤 Minha conta']]
+    : [['orders', '🧾 Pedidos'], ['abandoned', '🛒 Carrinhos abandonados'], ['customers', '👥 Clientes'], ['account', '👤 Minha conta']];
+  $('#app').innerHTML = `<div class="side"><nav>${tabs.map(([k, l]) => `<button class="${T === k ? 'on' : ''}" data-t="${k}">${l}${k === 'orders' && awaiting() ? `<span class="bdg">${awaiting()}</span>` : ''}</button>`).join('')}</nav><section id="tab"></section></div>`;
+  $('.side nav').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { T = b.dataset.t; draw(); } };
+  ({ dashboard, orders, abandoned: tabAbandoned, customers, products, coupons, affiliates, settings, team, account })[T](sub);
+}
+
+/* ---------- Dashboard ---------- */
+function dashboard() {
+  const s = STATS, days = [];
+  for (let i = 30; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5 - 3 * 36e5).toISOString().slice(0, 10); days.push([d, (s.series.find(x => x.d === d) || { rev: 0 }).rev]); }
+  const sum = n => days.slice(-n).reduce((a, x) => a + x[1], 0), max = Math.max(1, ...days.map(x => x[1]));
+  const kp = (l, v) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`;
+  $('#tab').innerHTML = `${s.awaiting ? `<div class="note">⚠️ <b>${s.awaiting} pedido(s)</b> com comprovante aguardando conferência (${brl(s.awaiting_value)}). <a href="#" id="go" style="text-decoration:underline">Ver pedidos</a></div>` : ''}
+  <div class="kpis">${kp('Faturamento total', brl(s.rev))}${kp('Hoje', brl(sum(1)))}${kp('Últimos 7 dias', brl(sum(7)))}${kp('Últimos 30 dias', brl(sum(30)))}
+  ${kp('Vendas', s.sales)}${kp('Ticket médio', brl(s.sales ? Math.round(s.rev / s.sales) : 0))}${kp('Conversão', (s.total ? (s.sales * 100 / s.total).toFixed(1) : 0) + '%')}${kp('Carrinhos abandonados', abandoned().length)}${kp('Reembolsos', s.refunds + ' · ' + brl(s.refunded))}</div>
+  <div class="card"><b>Faturamento por dia (31 dias)</b><div class="bars">${days.map(([d, v]) => `<i title="${d.split('-').reverse().slice(0, 2).join('/')}: ${brl(v)}" style="height:${Math.max(2, v * 100 / max)}%"></i>`).join('')}</div></div>
+  <div class="card tbl" style="margin-top:14px"><b>Mais vendidos</b>${s.top.length ? `<table><tr><th>Produto</th><th>Vendas</th><th>Faturamento</th></tr>${s.top.map(t => `<tr><td>${esc(t.title)}</td><td>${t.n}</td><td>${brl(t.rev)}</td></tr>`).join('')}</table>` : '<div class="empty">Ainda sem vendas.</div>'}</div>`;
+  const g = $('#go'); if (g) g.onclick = e => { e.preventDefault(); T = 'orders'; F.status = 'receipt_sent'; draw(); };
+}
+
+/* ---------- Pedidos ---------- */
+function orders() {
+  const list = OR.filter(o => (F.status === 'all' || o.status === F.status) && (!F.q || (o.name + o.email + o.whatsapp + o.code + o.product_title).toLowerCase().includes(F.q.toLowerCase())));
+  const sel = o => `<select data-st="${o.id}" style="padding:6px;font-size:12px;width:auto">${Object.entries(STL).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''} ${k === 'refunded' && !owner() ? 'disabled' : ''}>${v}</option>`).join('')}</select>`;
+  const rows = list.map(o => {
+    const msg = `Olá ${o.name.split(' ')[0]}! Pagamento do pedido #${o.code} confirmado ✅\nSeu acesso a ${o.product_title}:\n${o.delivery_links || '(cole o link aqui)'}\n\nVocê também pode acompanhar em ${location.origin}/pedido`;
+    return `<tr><td><b>#${esc(o.code)}</b><br><span class="mut">${dt(o.created_at)}</span></td>
+    <td>${esc(o.name)}<br><span class="mut">${esc(o.whatsapp)} · ${esc(o.email)}${o.cpf ? '<br>CPF ' + esc(o.cpf) : ''}</span></td>
+    <td>${esc(o.product_title)}<br><b>${brl(o.price_cents)}</b>${o.coupon_code ? `<br><span class="mut">cupom ${esc(o.coupon_code)} (-${brl(o.discount_cents)})</span>` : ''}${o.aff_code ? `<br><span class="mut">afiliado ${esc(o.aff_code)}</span>` : ''}</td>
+    <td><span class="tag ${o.status}">${STL[o.status]}</span><br>${sel(o)}${o.notes ? `<br><span class="mut">📝 ${esc(o.notes)}</span>` : ''}</td>
+    <td><div class="actions">${o.has_receipt ? `<a class="btn sm ghost" target="_blank" href="${A('receipt')}&id=${o.id}">Comprovante</a>` : ''}
+    ${['pending', 'receipt_sent'].includes(o.status) ? `<button class="btn sm green" data-pay="${o.id}">Confirmar pagamento</button>` : ''}
+    ${['paid', 'delivered', 'receipt_sent'].includes(o.status) ? `<a class="btn sm" target="_blank" href="${wa(o.whatsapp, msg)}" data-dlv="${o.id}">Enviar link</a>` : ''}
+    <button class="btn sm ghost" data-note="${o.id}" title="Anotação">📝</button>${owner() ? `<button class="btn sm ghost" data-del="${o.id}">🗑</button>` : ''}</div></td></tr>`;
+  }).join('');
+  $('#tab').innerHTML = `<div class="actions" style="margin-bottom:14px"><input id="q" placeholder="🔍 Buscar nome, e-mail, código…" value="${esc(F.q)}" style="max-width:300px">
+    ${['all', ...Object.keys(STL)].map(k => `<button class="chip ${F.status === k ? 'on' : ''}" data-f="${k}">${k === 'all' ? 'Todos' : STL[k]}</button>`).join('')}${owner() ? `<a class="btn sm ghost" href="${A('export')}">⬇ Exportar CSV</a>` : ''}</div>
+    <div class="card tbl">${list.length ? `<table><tr><th>Pedido</th><th>Cliente</th><th>Produto</th><th>Status</th><th></th></tr>${rows}</table>` : '<div class="empty">Nenhum pedido.</div>'}</div>`;
+  $('#q').oninput = e => { F.q = e.target.value; const p = e.target.selectionStart; orders(); const q = $('#q'); q.focus(); q.setSelectionRange(p, p); };
+  $('#tab').onclick = async e => {
+    const c = e.target.closest('[data-f],[data-pay],[data-dlv],[data-del],[data-note]'); if (!c) return;
+    if (c.dataset.f) { F.status = c.dataset.f; return orders(); }
+    if (c.dataset.pay) await post('order', { id: +c.dataset.pay, status: 'paid' });
+    else if (c.dataset.dlv) await post('order', { id: +c.dataset.dlv, status: 'delivered' });
+    else if (c.dataset.note) { const o = OR.find(x => x.id == c.dataset.note), n = prompt('Anotação do pedido:', o.notes || ''); if (n === null) return; await post('order', { id: o.id, notes: n }); }
+    else if (c.dataset.del) { if (!confirm('Excluir este pedido definitivamente?')) return; await del('order', c.dataset.del); }
+    await reload();
+  };
+  $('#tab').onchange = async e => { if (e.target.dataset.st) { await post('order', { id: +e.target.dataset.st, status: e.target.value }).catch(x => alert(x.message)); await reload(); } };
+}
+
+/* ---------- Carrinhos abandonados ---------- */
+function tabAbandoned() {
+  const l = abandoned();
+  $('#tab').innerHTML = `<p class="mut" style="margin-bottom:12px">Pessoas que preencheram os dados mas não enviaram o comprovante há mais de 30 minutos. Chame no WhatsApp para recuperar a venda.</p>
+  <div class="card tbl">${l.length ? `<table><tr><th>Quando</th><th>Cliente</th><th>Produto</th><th></th></tr>${l.map(o => `<tr><td>${dt(o.created_at)}</td><td>${esc(o.name)}<br><span class="mut">${esc(o.whatsapp)}</span></td><td>${esc(o.product_title)}<br><b>${brl(o.price_cents)}</b></td>
+  <td><div class="actions"><a class="btn sm green" target="_blank" href="${wa(o.whatsapp, `Oi ${o.name.split(' ')[0]}! Vi que você começou a comprar "${o.product_title}" e não finalizou. Posso te ajudar com alguma dúvida? Seu pedido continua reservado 😊`)}">Recuperar no WhatsApp</a><button class="btn sm ghost" data-c="${o.id}">Cancelar</button></div></td></tr>`).join('')}</table>` : '<div class="empty">Nenhum carrinho abandonado 🎉</div>'}</div>`;
+  $('#tab').onclick = async e => { const b = e.target.closest('[data-c]'); if (b) { await post('order', { id: +b.dataset.c, status: 'canceled' }); await reload(); } };
+}
+
+/* ---------- Clientes ---------- */
+function customers() {
+  const m = {};
+  OR.forEach(o => { const k = o.email.toLowerCase(); const c = m[k] ||= { name: o.name, email: o.email, whatsapp: o.whatsapp, n: 0, spent: 0, last: o.created_at }; if (['paid', 'delivered'].includes(o.status)) { c.n++; c.spent += o.price_cents; } });
+  const l = Object.values(m).filter(c => c.n > 0 || true).sort((a, b) => b.spent - a.spent);
+  $('#tab').innerHTML = `<div class="card tbl">${l.length ? `<table><tr><th>Cliente</th><th>Contato</th><th>Compras pagas</th><th>Total gasto</th><th></th></tr>${l.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.whatsapp)}<br><span class="mut">${esc(c.email)}</span></td><td>${c.n}</td><td>${brl(c.spent)}</td><td><a class="btn sm ghost" target="_blank" href="${wa(c.whatsapp, 'Oi ' + c.name.split(' ')[0] + '!')}">WhatsApp</a></td></tr>`).join('')}</table>` : '<div class="empty">Sem clientes ainda.</div>'}</div>`;
+}
+
+/* ---------- Produtos ---------- */
+const parseArr = v => { try { return JSON.parse(v || '[]'); } catch { return []; } };
+function products(edit) {
+  if (edit !== undefined) return productForm(edit);
+  $('#tab').innerHTML = `<button class="btn" id="new">+ Novo produto</button><div class="card tbl" style="margin-top:16px">${PR.length ? `<table><tr><th></th><th>Produto</th><th>Preço</th><th>Status</th><th></th></tr>${PR.map(p => `<tr><td style="width:64px">${p.cover ? `<img src="${esc(p.cover)}" style="width:56px;height:36px;object-fit:cover;border-radius:6px">` : '🛍️'}</td><td><b>${esc(p.title)}</b><br><span class="mut">${esc(p.category)}${p.delivery_link ? '' : ' · <span style="color:#f59e0b">sem link de entrega</span>'}</span></td><td>${brl(p.price_cents)}</td><td>${p.active ? 'Ativo' : 'Oculto'}</td><td><div class="actions"><a class="btn sm ghost" target="_blank" href="/produto/${esc(p.slug)}">Ver</a><button class="btn sm ghost" data-e="${p.id}">Editar</button></div></td></tr>`).join('')}</table>` : '<div class="empty">Cadastre seu primeiro produto.</div>'}</div>`;
+  $('#new').onclick = () => products(null);
+  $('#tab').onclick = e => { const id = e.target.dataset.e; if (id) products(PR.find(p => p.id == id)); };
+}
+function productForm(p) {
+  p = p || { title: '', description: '', details: '', benefits: '', price_cents: 0, compare_price_cents: 0, category: 'Geral', badge: '', cover: '', delivery_link: '', delivery_note: '', video_url: '', card_link: '', faq: '[]', testimonials: '[]', guarantee_days: 7, bump_product_id: null, active: true, sort: 0 };
+  const faq = parseArr(p.faq).map(x => x.q + ' | ' + x.a).join('\n'), tes = parseArr(p.testimonials).map(x => x.name + ' | ' + x.text).join('\n');
+  $('#tab').innerHTML = `<div class="card" style="max-width:760px"><h2>${p.id ? 'Editar' : 'Novo'} produto</h2>
+  ${fld('Título', 't', p.title)}
+  <div class="two"><div>${fld('Preço (R$)', 'pr', toBRL(p.price_cents), 'inputmode="decimal"')}</div><div>${fld('Preço "de" (riscado, opcional)', 'cm', p.compare_price_cents ? toBRL(p.compare_price_cents) : '', 'inputmode="decimal"')}</div></div>
+  <div class="two"><div>${fld('Categoria', 'c', p.category)}</div><div>${fld('Selo (opcional)', 'b', p.badge, 'placeholder="Novo, Mais vendido…"')}</div></div>
+  ${area('Descrição', 'd', p.description)}
+  ${area('O que a pessoa vai receber (um item por linha)', 'bn', p.benefits)}
+  ${area('Detalhes extras (um item por linha)', 'de', p.details, 60)}
+  <label>Capa</label><input id="cv" type="file" accept="image/*"><img id="cvp" class="preview ${p.cover ? '' : 'hide'}" src="${esc(p.cover)}" alt="">
+  ${fld('Vídeo de vendas (link do YouTube, opcional)', 'vd', p.video_url)}
+  ${area('Depoimentos (um por linha: Nome | Texto)', 'ts', tes, 70)}${area('Perguntas frequentes (uma por linha: Pergunta | Resposta)', 'fq', faq, 70)}
+  <div class="two"><div>${fld('Garantia (dias, 0 = sem)', 'g', p.guarantee_days, 'type="number" min="0"')}</div><div><label>Order bump (oferta extra no checkout)</label><select id="bp"><option value="">Nenhum</option>${PR.filter(x => x.id !== p.id).map(x => `<option value="${x.id}" ${p.bump_product_id === x.id ? 'selected' : ''}>${esc(x.title)} (${brl(x.price_cents)})</option>`).join('')}</select></div></div>
+  <h2 style="margin-top:22px">Entrega 🔒</h2><p class="mut">Só aparece para o cliente depois que você confirmar o pagamento.</p>
+  ${fld('Link de entrega (Drive, Mega, Dropbox, área de membros…)', 'dl', p.delivery_link, 'placeholder="https://"')}${area('Instruções de acesso (opcional)', 'dn', p.delivery_note, 60)}
+  ${fld('Link de pagamento com cartão (opcional)', 'cl', p.card_link, 'placeholder="https://"')}
+  <div class="two"><div>${fld('Ordem na vitrine (maior primeiro)', 'so', p.sort, 'type="number"')}</div><div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="ac" style="width:auto" ${p.active ? 'checked' : ''}>Produto ativo na loja</label></div></div>
+  <div class="err" id="err"></div><div class="actions" style="margin-top:18px"><button class="btn" id="sv">Salvar</button><button class="btn ghost" id="cn">Cancelar</button>${p.id ? '<button class="btn danger" id="rm">Excluir</button>' : ''}</div></div>`;
+  let cover = p.cover;
+  $('#cv').onchange = async e => { const f = e.target.files[0]; if (!f) return; const r = await fileToBase64(f, 800, 0.75); cover = 'data:' + r.mime + ';base64,' + r.data; $('#cvp').src = cover; $('#cvp').classList.remove('hide'); };
+  $('#cn').onclick = () => products();
+  if (p.id) $('#rm').onclick = async () => { if (confirm('Excluir este produto?')) { await del('product', p.id); await reload(); } };
+  const lines = id => $(id).value.split('\n').map(x => x.trim()).filter(x => x.includes('|')).map(x => { const i = x.indexOf('|'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
+  $('#sv').onclick = async () => {
+    try {
+      await post('product', { id: p.id, title: $('#t').value, price_cents: money($('#pr').value), compare_price_cents: money($('#cm').value), category: $('#c').value, badge: $('#b').value, description: $('#d').value, benefits: $('#bn').value, details: $('#de').value,
+        cover, video_url: $('#vd').value, testimonials: JSON.stringify(lines('#ts').map(([name, text]) => ({ name, text }))), faq: JSON.stringify(lines('#fq').map(([q, a]) => ({ q, a }))),
+        guarantee_days: +$('#g').value, bump_product_id: $('#bp').value || null, delivery_link: $('#dl').value, delivery_note: $('#dn').value, card_link: $('#cl').value, sort: +$('#so').value, active: $('#ac').checked });
+      toast('Salvo!'); await reload(); T = 'products'; draw();
+    } catch (e) { $('#err').textContent = e.message; }
+  };
+}
+
+/* ---------- Cupons ---------- */
+function coupons(edit) {
+  if (edit !== undefined) { const c = edit || { code: '', type: 'percent', value: 10, product_id: null, max_uses: '', expires_at: '', active: true };
+    $('#tab').innerHTML = `<div class="card" style="max-width:560px"><h2>${c.id ? 'Editar' : 'Novo'} cupom</h2>${fld('Código', 'cc', c.code, 'placeholder="BEMVINDO10"')}
+    <div class="two"><div><label>Tipo</label><select id="ct"><option value="percent" ${c.type === 'percent' ? 'selected' : ''}>Porcentagem (%)</option><option value="fixed" ${c.type === 'fixed' ? 'selected' : ''}>Valor fixo (R$)</option></select></div><div>${fld('Valor (% ou R$)', 'cv', c.type === 'fixed' ? toBRL(c.value) : c.value)}</div></div>
+    <label>Vale para</label><select id="cpd"><option value="">Todos os produtos</option>${PR.map(x => `<option value="${x.id}" ${c.product_id === x.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>
+    <div class="two"><div>${fld('Limite de usos (vazio = ilimitado)', 'cu', c.max_uses ?? '', 'type="number" min="1"')}</div><div>${fld('Válido até (opcional)', 'ce', c.expires_at ? String(c.expires_at).slice(0, 10) : '', 'type="date"')}</div></div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="ca" style="width:auto" ${c.active ? 'checked' : ''}>Cupom ativo</label><div class="err" id="err"></div>
+    <div class="actions" style="margin-top:16px"><button class="btn" id="sv">Salvar</button><button class="btn ghost" id="cn">Cancelar</button>${c.id ? '<button class="btn danger" id="rm">Excluir</button>' : ''}</div></div>`;
+    $('#cn').onclick = () => coupons(); if (c.id) $('#rm').onclick = async () => { if (confirm('Excluir cupom?')) { await del('coupon', c.id); await reload(); } };
+    $('#sv').onclick = async () => { try { const fx = $('#ct').value === 'fixed'; await post('coupon', { id: c.id, code: $('#cc').value, type: $('#ct').value, value: fx ? money($('#cv').value) : parseInt($('#cv').value) || 0, product_id: $('#cpd').value || null, max_uses: $('#cu').value || null, expires_at: $('#ce').value ? $('#ce').value + 'T23:59:59-03:00' : null, active: $('#ca').checked }); await reload(); T = 'coupons'; draw(); } catch (e) { $('#err').textContent = e.message; } };
+    return; }
+  $('#tab').innerHTML = `<button class="btn" id="new">+ Novo cupom</button><div class="card tbl" style="margin-top:16px">${CP.length ? `<table><tr><th>Código</th><th>Desconto</th><th>Vale para</th><th>Usos</th><th>Validade</th><th></th></tr>${CP.map(c => `<tr><td><b>${esc(c.code)}</b>${c.active ? '' : ' <span class="mut">(inativo)</span>'}</td><td>${c.type === 'fixed' ? brl(c.value) : c.value + '%'}</td><td>${esc(c.product_title || 'Todos')}</td><td>${c.uses}${c.max_uses ? '/' + c.max_uses : ''}</td><td>${c.expires_at ? new Date(c.expires_at).toLocaleDateString('pt-BR') : '—'}</td><td><button class="btn sm ghost" data-e="${c.id}">Editar</button></td></tr>`).join('')}</table>` : '<div class="empty">Nenhum cupom ainda.</div>'}</div>`;
+  $('#new').onclick = () => coupons(null); $('#tab').onclick = e => { const id = e.target.dataset.e; if (id) coupons(CP.find(c => c.id == id)); };
+}
+
+/* ---------- Afiliados ---------- */
+function affiliates(edit) {
+  if (edit !== undefined) { const a = edit || { name: '', code: '', commission_percent: 10, whatsapp: '', active: true };
+    $('#tab').innerHTML = `<div class="card" style="max-width:520px"><h2>${a.id ? 'Editar' : 'Novo'} afiliado</h2>${fld('Nome', 'an', a.name)}${fld('Código do link (ex.: JOAO)', 'ac', a.code)}${fld('Comissão (%)', 'ap', a.commission_percent, 'type="number" min="0" max="100"')}${fld('WhatsApp (opcional)', 'aw', a.whatsapp)}
+    <label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="aa" style="width:auto" ${a.active ? 'checked' : ''}>Ativo</label><div class="err" id="err"></div>
+    <div class="actions" style="margin-top:16px"><button class="btn" id="sv">Salvar</button><button class="btn ghost" id="cn">Cancelar</button>${a.id ? '<button class="btn danger" id="rm">Excluir</button>' : ''}</div></div>`;
+    $('#cn').onclick = () => affiliates(); if (a.id) $('#rm').onclick = async () => { if (confirm('Excluir afiliado?')) { await del('affiliate', a.id); await reload(); } };
+    $('#sv').onclick = async () => { try { await post('affiliate', { id: a.id, name: $('#an').value, code: $('#ac').value, commission_percent: +$('#ap').value, whatsapp: $('#aw').value, active: $('#aa').checked }); await reload(); T = 'affiliates'; draw(); } catch (e) { $('#err').textContent = e.message; } };
+    return; }
+  $('#tab').innerHTML = `<p class="mut" style="margin-bottom:12px">Cada afiliado tem um link próprio. As vendas pagas feitas por ele são contadas e a comissão é calculada automaticamente (o pagamento da comissão é feito por você).</p><button class="btn" id="new">+ Novo afiliado</button>
+  <div class="card tbl" style="margin-top:16px">${AF.length ? `<table><tr><th>Afiliado</th><th>Link</th><th>Vendas</th><th>Faturamento</th><th>Comissão a pagar</th><th></th></tr>${AF.map(a => `<tr><td><b>${esc(a.name)}</b>${a.active ? '' : ' <span class="mut">(inativo)</span>'}<br><span class="mut">${a.commission_percent}%</span></td><td><input readonly value="${location.origin}/?ref=${esc(a.code)}" style="font-size:12px;min-width:220px" onclick="this.select()"></td><td>${a.sales}</td><td>${brl(a.revenue)}</td><td><b>${brl(Math.round(a.revenue * a.commission_percent / 100))}</b></td><td><button class="btn sm ghost" data-e="${a.id}">Editar</button></td></tr>`).join('')}</table>` : '<div class="empty">Nenhum afiliado.</div>'}</div>`;
+  $('#new').onclick = () => affiliates(null); $('#tab').onclick = e => { const id = e.target.dataset.e; if (id) affiliates(AF.find(a => a.id == id)); };
+}
+
+/* ---------- Configurações ---------- */
+function settings() {
+  const f = (k, l, ph = '') => fld(l, 's_' + k, ST[k], `placeholder="${ph}"`);
+  $('#tab').innerHTML = `<div class="card" style="max-width:720px"><h2>Loja</h2>${f('store_name', 'Nome da loja')}${f('tagline', 'Slogan')}${f('announce', 'Faixa de aviso no topo (opcional)', 'Ex.: Frete grátis… / Promoção até domingo')}
+  <label>Logo (opcional)</label><input id="s_logo" type="file" accept="image/*"><img id="lp" class="preview ${ST.logo ? '' : 'hide'}" src="${esc(ST.logo)}" style="max-height:60px" alt="">
+  <label>Cor principal</label><input id="s_accent" type="color" value="${esc(ST.accent)}" style="height:46px;padding:4px">
+  ${f('hero_title', 'Título da página inicial')}${f('hero_sub', 'Subtítulo')}${f('hero_cta', 'Texto do botão principal')}${f('footer_text', 'Texto do rodapé (opcional)')}${f('instagram', 'Instagram (@usuario)')}${f('support_email', 'E-mail de suporte')}${f('seo_description', 'Descrição para o Google (SEO)')}
+  <h2 style="margin-top:26px">Pix e WhatsApp</h2>${f('pix_key', 'Chave Pix (CPF, CNPJ, e-mail, celular ou aleatória)')}${f('pix_name', 'Nome do favorecido (como no banco)')}${f('pix_city', 'Cidade do favorecido')}${f('whatsapp', 'Seu WhatsApp com DDI+DDD (só números)', '5514999999999')}
+  ${area('Aviso no checkout (opcional)', 's_checkout_notice', ST.checkout_notice, 60)}
+  <label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="s_require_cpf" style="width:auto" ${ST.require_cpf === '1' ? 'checked' : ''}>Pedir CPF do cliente no checkout</label>
+  <h2 style="margin-top:26px">Rastreamento (anúncios)</h2><p class="mut">Cole só o ID. Disparamos eventos de visualização, checkout, lead e compra.</p>${f('meta_pixel', 'Pixel do Meta (Facebook/Instagram) — só números')}${f('ga4', 'Google Analytics 4 — ID G-XXXXXXX')}${f('tiktok_pixel', 'Pixel do TikTok')}
+  <h2 style="margin-top:26px">Páginas legais</h2><p class="mut">Modelos genéricos — revise e adapte ao seu negócio.</p>${area('Termos de uso', 's_terms', ST.terms, 140)}${area('Política de privacidade', 's_privacy', ST.privacy, 140)}${area('Garantia e reembolso', 's_refund', ST.refund, 120)}
+  <div class="err" id="err"></div><button class="btn" style="margin-top:18px" id="sv">Salvar configurações</button></div>`;
+  $('#s_logo').onchange = async e => { const f = e.target.files[0]; if (!f) return; const r = await fileToBase64(f, 400, 0.85); ST.logo = 'data:' + r.mime + ';base64,' + r.data; $('#lp').src = ST.logo; $('#lp').classList.remove('hide'); };
+  $('#sv').onclick = async () => {
+    const b = { logo: ST.logo, accent: $('#s_accent').value, require_cpf: $('#s_require_cpf').checked ? '1' : '0' };
+    document.querySelectorAll('[id^="s_"]').forEach(i => { const k = i.id.slice(2); if (i.type !== 'file' && i.type !== 'checkbox' && i.type !== 'color') b[k] = i.value.trim(); });
+    b.whatsapp = b.whatsapp.replace(/\D/g, ''); b.instagram = b.instagram.replace('@', '');
+    try { await post('settings', b); ST = { ...ST, ...b }; toast('Configurações salvas!'); loadSettings(); } catch (e) { $('#err').textContent = e.message; }
+  };
+}
+
+/* ---------- Equipe e conta ---------- */
+function team() {
+  $('#tab').innerHTML = `<div class="card tbl"><h2>Quem tem acesso ao painel</h2><table><tr><th>Nome</th><th>E-mail</th><th>Permissão</th><th></th></tr>${TM.map(m => `<tr><td>${esc(m.name || '—')}</td><td>${esc(m.email)}</td><td>${m.role === 'owner' ? 'Administrador' : 'Suporte (só pedidos)'}</td><td>${m.id === ME.id ? '<span class="mut">você</span>' : `<button class="btn sm danger" data-r="${m.id}">Remover</button>`}</td></tr>`).join('')}</table></div>
+  <div class="card" style="max-width:520px;margin-top:14px"><h2>Adicionar pessoa</h2>${fld('Nome', 'mn')}${fld('E-mail', 'me', '', 'type="email"')}${fld('Senha (mín. 8 caracteres)', 'mp', '', 'type="password"')}
+  <label>Permissão</label><select id="mr"><option value="support">Suporte — vê e atualiza pedidos e clientes</option><option value="owner">Administrador — acesso total</option></select><div class="err" id="err"></div><button class="btn" style="margin-top:14px" id="ad">Adicionar</button></div>`;
+  $('#ad').onclick = async () => { try { await post('member', { name: $('#mn').value, email: $('#me').value, password: $('#mp').value, role: $('#mr').value }); await reload(); } catch (e) { $('#err').textContent = e.message; } };
+  $('#tab').onclick = async e => { const b = e.target.closest('[data-r]'); if (b && confirm('Remover este acesso?')) { try { await del('member', b.dataset.r); await reload(); } catch (x) { alert(x.message); } } };
+}
+function account() {
+  $('#tab').innerHTML = `<div class="card" style="max-width:440px"><h2>Minha conta</h2><p class="mut">${esc(ME.email)} · ${ME.role === 'owner' ? 'Administrador' : 'Suporte'}</p>${fld('Senha atual', 'p0', '', 'type="password"')}${fld('Nova senha (mín. 8 caracteres)', 'p1', '', 'type="password"')}<div class="err" id="err"></div><button class="btn" style="margin-top:14px" id="sv">Trocar senha</button></div>`;
+  $('#sv').onclick = async () => { try { await post('password', { current: $('#p0').value, password: $('#p1').value }); toast('Senha alterada!'); $('#p0').value = $('#p1').value = ''; $('#err').textContent = ''; } catch (e) { $('#err').textContent = e.message; } };
+}
+</script></body></html>

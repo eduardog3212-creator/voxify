@@ -1,0 +1,28 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meu pedido</title><link rel="stylesheet" href="/css/style.css"></head><body>
+<div id="hdr"></div><main><div style="max-width:560px;margin:0 auto;padding:36px 20px 70px" id="m"></div></main><div id="ftr"></div>
+<script src="/js/common.js"></script><script>
+const LBL={pending:['⏳','Aguardando pagamento','Faça o Pix e envie o comprovante.'],receipt_sent:['🕐','Comprovante recebido','Estamos conferindo o seu pagamento. Costuma levar poucos minutos.'],paid:['✅','Pagamento confirmado','Seu acesso está liberado abaixo.'],delivered:['🎉','Acesso liberado','Obrigado pela compra! Seu acesso está abaixo.'],refunded:['↩️','Pedido reembolsado',''],canceled:['✖️','Pedido cancelado','']};
+let S,timer; const P=new URLSearchParams(location.search);
+(async()=>{ S=await loadSettings(); mountChrome(S); if(P.get('c')&&P.get('t')) load({code:P.get('c'),token:P.get('t')}); else form(); })();
+function form(err=''){
+  $('#m').innerHTML=`<div class="card"><h2>Acompanhar meu pedido</h2><p class="mut">Informe o código do pedido e o e-mail usado na compra.</p>
+  <label>Código do pedido</label><input id="c" placeholder="P1A2B3C4D" value="${esc(P.get('c')||'')}"><label>E-mail</label><input id="e" type="email">
+  <div class="err">${esc(err)}</div><button class="btn block" style="margin-top:16px" id="go">Consultar</button></div>`;
+  $('#go').onclick=()=>load({code:$('#c').value.trim(),email:$('#e').value.trim()});
+}
+async function load(q){
+  clearTimeout(timer);
+  try{
+    const o=await api('/api/store?r=track',{method:'POST',body:q}); const [ic,t,d]=LBL[o.status]||['','',''];
+    const num=(S.whatsapp||'').replace(/\D/g,''), ok=['paid','delivered'].includes(o.status);
+    const msg=`Olá! Meu pedido é #${o.code} (${o.product_title}). Pode me ajudar?`;
+    $('#m').innerHTML=`<div class="card center"><div style="font-size:48px">${ic}</div><h2>${t}</h2><p class="mut">${d}</p>
+    <div class="note" style="text-align:left">Pedido <b>#${esc(o.code)}</b><br>${esc(o.product_title)} · <b>${brl(o.price_cents)}</b></div>
+    ${ok?o.items.map(i=>`<div class="card" style="text-align:left;margin-top:12px"><b>${esc(i.title)}</b>${i.delivery_note?`<p class="mut" style="margin:6px 0;white-space:pre-line">${esc(i.delivery_note)}</p>`:''}${i.delivery_link?`<a class="btn block" style="margin-top:10px" target="_blank" rel="noopener" href="${esc(i.delivery_link)}">Acessar conteúdo</a>`:'<p class="mut" style="margin-top:8px">O link será enviado pelo WhatsApp.</p>'}</div>`).join(''):''}
+    ${num?`<a class="btn ghost block" style="margin-top:14px" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">💬 Falar com o suporte</a>`:''}</div>`;
+    if(ok){ const k='pur_'+o.code; try{ if(!localStorage.getItem(k)){ track('purchase',o.price_cents); localStorage.setItem(k,'1'); } }catch{} }
+    if(!ok&&['pending','receipt_sent'].includes(o.status)) timer=setTimeout(()=>load(q),20000);
+  }catch(e){ form(e.message); }
+}
+</script></body></html>

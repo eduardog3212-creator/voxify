@@ -1,0 +1,20 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title></title><link rel="stylesheet" href="/css/style.css"></head><body>
+<div id="hdr"></div>
+<section class="hero"><div class="wrap"><h1 id="h1"></h1><p id="sub"></p><a href="#produtos" class="btn" id="cta"></a></div></section>
+<main class="wrap" id="produtos"><div class="searchbar"><input id="q" type="search" placeholder="🔍  Buscar produtos"></div><div class="chips" id="chips"></div><div class="grid" id="grid"></div></main>
+<div id="ftr"></div>
+<script src="/js/common.js"></script><script>
+(async()=>{
+  const s=await loadSettings(); mountChrome(s); $('#h1').textContent=s.hero_title; $('#sub').textContent=s.hero_sub; $('#cta').textContent=s.hero_cta||'Ver produtos';
+  const list=await api('/api/store?r=products'); let cat='Todos',q='';
+  const cats=['Todos',...new Set(list.map(p=>p.category).filter(Boolean))];
+  const draw=()=>{
+    $('#chips').innerHTML=cats.length>2?cats.map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join(''):'';
+    const f=list.filter(p=>(cat==='Todos'||p.category===cat)&&(p.title+' '+p.description).toLowerCase().includes(q));
+    $('#grid').innerHTML=f.length?f.map(p=>`<a class="pcard" href="/produto/${esc(p.slug)}">${coverHtml(p)}<div class="pbody"><small>${esc(p.category)}</small><h3>${esc(p.title)}</h3><div class="price">${brl(p.price_cents)}${p.compare_price_cents>p.price_cents?`<span class="old">${brl(p.compare_price_cents)}</span>`:''}</div></div></a>`).join(''):'<div class="empty" style="grid-column:1/-1">Nenhum produto encontrado.</div>';
+  };
+  $('#chips').onclick=e=>{const c=e.target.dataset.c;if(c){cat=c;draw()}};
+  $('#q').oninput=e=>{q=e.target.value.toLowerCase().trim();draw()}; draw();
+})();
+</script></body></html>

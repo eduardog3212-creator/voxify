@@ -1,0 +1,27 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title></title><link rel="stylesheet" href="/css/style.css"></head><body>
+<div id="hdr"></div><main class="wrap" id="m"><div class="empty">Carregando…</div></main><div id="ftr"></div>
+<script src="/js/common.js"></script><script>
+const yt=u=>{const m=/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec(u||'');return m?`https://www.youtube.com/embed/${m[1]}`:''};
+const arr=v=>{try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[]}catch{return[]}};
+(async()=>{
+  const s=await loadSettings(); mountChrome(s);
+  const slug=decodeURIComponent(location.pathname.split('/').pop());
+  try{
+    const p=await api('/api/store?r=product&slug='+encodeURIComponent(slug)); document.title=p.title; track('view',p.price_cents);
+    const off=p.compare_price_cents>p.price_cents?Math.round(100-p.price_cents*100/p.compare_price_cents):0;
+    const ben=(p.benefits||'').split('\n').map(x=>x.trim()).filter(Boolean), det=(p.details||'').split('\n').map(x=>x.trim()).filter(Boolean), tes=arr(p.testimonials), faq=arr(p.faq), v=yt(p.video_url);
+    $('#m').innerHTML=`<div class="pgrid"><div>${v?`<div class="video"><iframe src="${v}" allowfullscreen loading="lazy"></iframe></div>`:coverHtml(p)}
+    <h1 style="margin-top:20px">${esc(p.title)}</h1><div class="desc">${esc(p.description)}</div>
+    ${ben.length?`<h2 style="margin-top:20px">O que você vai receber</h2><ul class="blist">${ben.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
+    ${det.length?`<h2 style="margin-top:20px">Detalhes</h2><ul class="blist">${det.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
+    ${p.guarantee_days>0?`<div class="guar"><span>🛡️</span><div><b>Garantia de ${p.guarantee_days} dias</b><div class="mut">Se não gostar, devolvemos o seu dinheiro. <a href="/pagina/garantia" style="text-decoration:underline">Saiba mais</a></div></div></div>`:''}
+    ${tes.length?`<h2 style="margin-top:20px">Quem já comprou</h2><div class="testi">${tes.map(t=>`<div>“${esc(t.text)}”<b>— ${esc(t.name)}</b></div>`).join('')}</div>`:''}
+    ${faq.length?`<h2 style="margin:20px 0 8px">Perguntas frequentes</h2>${faq.map(f=>`<details class="faq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}`:''}</div>
+    <aside class="buybox card"><small class="mut">${esc(p.category)}</small>
+    <div class="big">${brl(p.price_cents)}${off?`<span class="off">-${off}%</span>`:''}</div>${off?`<div class="mut">de <span style="text-decoration:line-through">${brl(p.compare_price_cents)}</span></div>`:''}
+    <div class="mut">pagamento único via Pix</div><a class="btn block" style="margin-top:18px" href="/comprar/${esc(p.slug)}">Comprar agora</a>
+    <div class="sec"><span>Pagamento seguro via Pix</span><span>Envie o comprovante e receba o acesso pelo WhatsApp</span>${p.guarantee_days>0?`<span>Garantia de ${p.guarantee_days} dias</span>`:''}</div></aside></div>`;
+  }catch(e){$('#m').innerHTML='<div class="empty">Produto não encontrado. <a href="/" style="color:var(--accent)">Voltar à loja</a></div>'}
+})();
+</script></body></html>
