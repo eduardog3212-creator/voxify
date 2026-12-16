@@ -76,7 +76,7 @@ function orders() {
     return `<tr><td><b>#${esc(o.code)}</b><br><span class="mut">${dt(o.created_at)}</span></td>
     <td>${esc(o.name)}<br><span class="mut">${esc(o.whatsapp)} · ${esc(o.email)}${o.cpf ? '<br>CPF ' + esc(o.cpf) : ''}</span></td>
     <td>${esc(o.product_title)}<br><b>${brl(o.price_cents)}</b>${o.coupon_code ? `<br><span class="mut">cupom ${esc(o.coupon_code)} (-${brl(o.discount_cents)})</span>` : ''}${o.aff_code ? `<br><span class="mut">afiliado ${esc(o.aff_code)}</span>` : ''}</td>
-    <td><span class="tag ${o.status}">${STL[o.status]}</span><br>${sel(o)}${o.notes ? `<br><span class="mut">📝 ${esc(o.notes)}</span>` : ''}</td>
+    <td><span class="tag ${o.status}">${STL[o.status]}</span>${o.mp_payment_id && ['paid','delivered'].includes(o.status) ? ' <span class="mut" title="Confirmado automaticamente pelo Mercado Pago">⚡ auto</span>' : ''}<br>${sel(o)}${o.notes ? `<br><span class="mut">📝 ${esc(o.notes)}</span>` : ''}</td>
     <td><div class="actions">${o.has_receipt ? `<a class="btn sm ghost" target="_blank" href="${A('receipt')}&id=${o.id}">Comprovante</a>` : ''}
     ${['pending', 'receipt_sent'].includes(o.status) ? `<button class="btn sm green" data-pay="${o.id}">Confirmar pagamento</button>` : ''}
     ${['paid', 'delivered', 'receipt_sent'].includes(o.status) ? `<a class="btn sm" target="_blank" href="${wa(o.whatsapp, msg)}" data-dlv="${o.id}">Enviar link</a>` : ''}
@@ -190,7 +190,7 @@ function affiliates(edit) {
 /* ---------- Configurações ---------- */
 function settings() {
   const f = (k, l, ph = '') => fld(l, 's_' + k, ST[k], `placeholder="${ph}"`);
-  $('#tab').innerHTML = `<div class="card" style="max-width:720px"><h2>Loja</h2>${f('store_name', 'Nome da loja')}${f('tagline', 'Slogan')}${f('announce', 'Faixa de aviso no topo (opcional)', 'Ex.: Frete grátis… / Promoção até domingo')}
+  $('#tab').innerHTML = `<div class="card" style="max-width:720px;margin-bottom:14px"><h2>Pix automático (Mercado Pago)</h2>${ST.auto_pix === '1' ? '<p class="ok" style="font-size:15px">✅ Ativo: os pagamentos são confirmados sozinhos, sem comprovante.</p>' : '<p class="mut">⚠️ Desativado. Cadastre a variável <b>MP_ACCESS_TOKEN</b> na Vercel (Access Token de produção do Mercado Pago) e faça um Redeploy. Enquanto isso, vale o Pix manual com comprovante.</p>'}</div><div class="card" style="max-width:720px"><h2>Loja</h2>${f('store_name', 'Nome da loja')}${f('tagline', 'Slogan')}${f('announce', 'Faixa de aviso no topo (opcional)', 'Ex.: Frete grátis… / Promoção até domingo')}
   <label>Logo (opcional)</label><input id="s_logo" type="file" accept="image/*"><img id="lp" class="preview ${ST.logo ? '' : 'hide'}" src="${esc(ST.logo)}" style="max-height:60px" alt="">
   <label>Cor principal</label><input id="s_accent" type="color" value="${esc(ST.accent)}" style="height:46px;padding:4px">
   ${f('hero_title', 'Título da página inicial')}${f('hero_sub', 'Subtítulo')}${f('hero_cta', 'Texto do botão principal')}${f('footer_text', 'Texto do rodapé (opcional)')}${f('instagram', 'Instagram (@usuario)')}${f('support_email', 'E-mail de suporte')}${f('seo_description', 'Descrição para o Google (SEO)')}

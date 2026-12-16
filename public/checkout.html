@@ -23,7 +23,9 @@ function summary() {
     <div class="row total"><span>Total</span><span>${brl(t.total)}</span></div>
     <p class="mut" style="margin-top:10px">Pagamento via Pix · acesso liberado após a confirmação${P.guarantee_days > 0 ? ' · garantia de ' + P.guarantee_days + ' dias' : ''}</p></aside>`;
 }
+let POLL = null;
 function render() {
+  clearInterval(POLL);
   const bar = `<div class="steps">${[1, 2, 3, 4].map(i => `<div class="${i <= STEP ? 'on' : ''}"></div>`).join('')}</div>`;
   $('#co').innerHTML = `<section class="card">${bar}<div id="step"></div></section><div id="side">${summary()}</div>`;
   [null, step1, step2, step3, step4][STEP]();
@@ -59,8 +61,28 @@ function step1() {
   };
 }
 
-function step2() {
+async function step2() {
   track('pay_info', ORDER.price_cents);
+  if (S.auto_pix === '1') {
+    $('#step').innerHTML = '<div class="center empty">Gerando seu Pix…</div>';
+    try { const p = await api('/api/store?r=pix', { method: 'POST', body: { code: ORDER.code, token: ORDER.token } }); return stepAuto(p); } catch (e) { /* se falhar, segue com o Pix manual abaixo */ }
+  }
+  stepManual();
+}
+function stepAuto(p) {
+  if (p.status === 'paid' || p.status === 'delivered') return done();
+  $('#step').innerHTML = `<h2>2. Pague com Pix</h2><p class="mut">Abra o app do seu banco, escolha <b>Pix → Ler QR Code</b> e confirme o valor de <b>${brl(ORDER.price_cents)}</b>.</p>
+  <div class="qrbox">${p.qr_b64 ? `<img alt="QR Code Pix" src="data:image/png;base64,${p.qr_b64}">` : qrSvg(p.qr)}</div>
+  <label>Ou use o Pix copia e cola</label><div class="copy"><input id="pc" readonly value="${esc(p.qr)}"><button class="btn sm" id="cp">Copiar</button></div>
+  <div class="note" id="wt">⏳ Aguardando o pagamento… esta tela atualiza sozinha assim que o Pix for confirmado. Pedido <b>#${esc(ORDER.code)}</b></div>
+  <button class="btn ghost block" id="manual" style="margin-top:6px">Já paguei e não confirmou? Enviar comprovante</button>`;
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(p.qr); } catch { $('#pc').select(); document.execCommand('copy'); } toast('Código Pix copiado!'); };
+  $('#manual').onclick = () => { STEP = 3; save(); render(); };
+  const check = async () => { try { const r = await api('/api/store?r=status', { method: 'POST', body: { code: ORDER.code, token: ORDER.token } }); if (['paid', 'delivered'].includes(r.status)) { clearInterval(POLL); done(); } } catch {} };
+  POLL = setInterval(check, 4000);
+}
+function done() { try { localStorage.removeItem(KEY); } catch {} location.href = `/pedido?c=${ORDER.code}&t=${ORDER.token}`; }
+function stepManual() {
   if (!S.pix_key) { $('#step').innerHTML = '<h2>Pagamento indisponível</h2><p class="mut">A chave Pix da loja ainda não foi configurada. Fale com o vendedor pelo WhatsApp.</p>'; return; }
   const payload = pixPayload({ key: S.pix_key, name: S.pix_name || S.store_name, city: S.pix_city || 'BRASIL', amountCents: ORDER.price_cents, txid: ORDER.code });
   $('#step').innerHTML = `<h2>2. Pague com Pix</h2><p class="mut">Abra o app do seu banco, escolha <b>Pix → Ler QR Code</b> e confirme o valor de <b>${brl(ORDER.price_cents)}</b>.</p>

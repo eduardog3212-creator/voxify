@@ -2,6 +2,7 @@
 const crypto = require('crypto');
 const { getSql } = require('../lib/db');
 const { getSettings, validCpf } = require('../lib/util');
+const mp = require('../lib/mp');
 const PUB = 'id,slug,title,description,price_cents,compare_price_cents,category,cover,badge,details,benefits,faq,testimonials,video_url,card_link,bump_product_id,guarantee_days';
 
 async function quote(sql, { product_id, bump, coupon }) {
@@ -53,6 +54,22 @@ module.exports = async (req, res) => {
         [code, token, q.p.id, q.b ? q.b.id : null, title, q.total, q.subtotal, q.discount, q.c ? q.c.code : null, aff, n, w, e, cpf || null, free ? 'paid' : 'pending']);
       if (q.c) await sql('UPDATE coupons SET uses=uses+1 WHERE id=$1', [q.c.id]);
       return res.status(200).json({ code, token, product_title: title, price_cents: q.total, free });
+    }
+    if (r === 'pix' && req.method === 'POST') {
+      const o = (await sql('SELECT * FROM orders WHERE code=$1 AND token=$2', [b.code || '', b.token || '']))[0];
+      if (!o) return res.status(404).json({ error: 'Pedido não encontrado.' });
+      if (!['pending', 'receipt_sent'].includes(o.status)) return res.status(200).json({ status: o.status });
+      if (!mp.enabled()) return res.status(400).json({ error: 'Pix automático não está ativo.' });
+      try { const p = await mp.ensurePix(sql, o, req.headers['x-forwarded-host'] || req.headers.host); return res.status(200).json({ status: o.status, ...p }); }
+      catch (e) { console.error('pix', e.message, JSON.stringify(e.mp || {})); return res.status(502).json({ error: 'Não foi possível gerar o Pix automático agora.' }); }
+    }
+    if (r === 'status' && req.method === 'POST') {
+      const o = (await sql('SELECT id,code,status,mp_payment_id FROM orders WHERE code=$1 AND token=$2', [b.code || '', b.token || '']))[0];
+      if (!o) return res.status(404).json({ error: 'Pedido não encontrado.' });
+      if (['pending', 'receipt_sent'].includes(o.status) && o.mp_payment_id && mp.enabled()) {
+        try { const x = await mp.settleByPaymentId(sql, o.mp_payment_id); if (x.paid) o.status = 'paid'; } catch (e) { console.error('status', e.message); }
+      }
+      return res.status(200).json({ status: o.status });
     }
     if (r === 'receipt' && req.method === 'POST') {
       if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(b.mime || '') || !b.data) return res.status(400).json({ error: 'Arquivo inválido. Envie imagem ou PDF.' });

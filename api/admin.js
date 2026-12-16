@@ -53,7 +53,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ...t, series, top });
     }
     if (r === 'orders') {
-      const rows = await sql(`SELECT o.id,o.code,o.product_title,o.price_cents,o.discount_cents,o.coupon_code,o.aff_code,o.name,o.whatsapp,o.email,o.cpf,o.status,o.notes,o.receipt_mime,
+      const rows = await sql(`SELECT o.id,o.code,o.product_title,o.price_cents,o.discount_cents,o.coupon_code,o.aff_code,o.name,o.whatsapp,o.email,o.cpf,o.status,o.notes,o.mp_payment_id,o.receipt_mime,
         (o.receipt_data IS NOT NULL) AS has_receipt,o.created_at,o.paid_at,
         (SELECT string_agg(d.delivery_link, E'\\n') FROM products d WHERE d.id IN (o.product_id,o.bump_id) AND d.delivery_link<>'') AS delivery_links
         FROM orders o ORDER BY o.id DESC LIMIT 2000`);
