@@ -48,6 +48,16 @@
 </div></section>
 <footer><div class="wrap">© 2026 <span data-marca></span> · Seus dados são usados só para produzir e entregar o pedido. Para corrigir ou apagar, fale conosco.</div></footer>
 <script src="/noel/config.js"></script><script src="/noel/common.js"></script><script>
-if (CONFIG.videoExemplo) $('#media').innerHTML = `<video controls playsinline preload="metadata" src="${esc(CONFIG.videoExemplo)}"></video>`;
+if (CONFIG.videoExemplo) {
+  // roda mudo atrás do aviso; no toque, volta ao começo com som. Sem o arquivo, fica a cartinha.
+  const box = document.createElement('div'); box.className = 'player';
+  box.innerHTML = `<video muted loop autoplay playsinline preload="auto" src="${esc(CONFIG.videoExemplo)}"></video>
+    <button type="button" class="tap"><span class="pop"><b>Ouça um exemplo</b><i>🔊</i><em>Toque para assistir com som</em></span></button>`;
+  const v = box.querySelector('video'), tap = box.querySelector('.tap');
+  v.muted = true;
+  v.addEventListener('loadeddata', () => { $('#media').replaceChildren(box); v.play().catch(() => {}); }, { once: true });
+  v.load();
+  tap.onclick = () => { tap.remove(); v.loop = false; v.muted = false; v.currentTime = 0; v.controls = true; v.play().catch(() => {}); };
+}
 if (CONFIG.prazo) $('#prazo').textContent = ' · ' + CONFIG.prazo;
 </script></body></html>
