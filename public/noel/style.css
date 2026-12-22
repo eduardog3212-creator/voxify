@@ -1,0 +1,37 @@
+:root{--night:#0b1d2a;--night2:#122b3b;--line:#26465a;--snow:#f7f3ea;--mut:#a9bfcc;--red:#c8313b;--gold:#e9bd63;--pine:#1f6b4f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--night);color:var(--snow);line-height:1.6}
+h1,h2,h3,.brand{font-family:Georgia,"Times New Roman",serif;line-height:1.2}
+h1{font-size:clamp(32px,6vw,52px)}h2{font-size:clamp(24px,4vw,34px);text-align:center;margin-bottom:28px}h3{font-size:19px;margin-bottom:6px}
+a{color:inherit}.wrap{max-width:1040px;margin:0 auto;padding:0 20px}.narrow{max-width:620px}
+header{border-bottom:1px solid var(--line)}header .wrap{display:flex;justify-content:space-between;align-items:center;height:64px}
+.brand{font-size:21px;font-weight:700;text-decoration:none;color:var(--gold)}
+section{padding:56px 0}.mut{color:var(--mut)}.center{text-align:center}
+.btn{display:inline-block;background:var(--red);color:#fff;border:0;border-radius:999px;padding:15px 28px;font:700 16px/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.12)}.btn:disabled{opacity:.5;cursor:default}.btn.ghost{background:none;border:1px solid var(--line)}.btn.block{display:block;width:100%;text-align:center;margin-top:14px}
+.btn.sm{padding:9px 16px;font-size:14px}
+.hero{background:radial-gradient(circle at 80% 0,#1b4258,transparent 60%)}.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+.hero p{font-size:18px;margin:18px 0 26px}.eyebrow{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}
+.letter{background:var(--snow);color:#23303a;border-radius:14px;padding:30px;transform:rotate(2deg);box-shadow:0 24px 60px #0008;font-family:Georgia,serif;font-size:19px}
+.letter b{display:block;font-size:13px;letter-spacing:.14em;color:var(--red);margin-bottom:14px}.seal{margin:20px 0 0 auto;width:62px;height:62px;border-radius:50%;background:var(--red);color:var(--gold);display:grid;place-items:center;font-size:28px}
+video{width:100%;border-radius:14px;background:#000}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--night2);border:1px solid var(--line);border-radius:16px;padding:24px}
+.num{width:38px;height:38px;border-radius:50%;background:var(--pine);display:grid;place-items:center;font-weight:700;margin-bottom:12px}
+.price{font:700 34px Georgia,serif;color:var(--gold);margin:8px 0}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:18px}.compare ul{padding-left:18px;margin-top:8px}
+details{background:var(--night2);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:10px}summary{cursor:pointer;font-weight:700}details p{margin-top:10px;color:var(--mut)}
+footer{border-top:1px solid var(--line);padding:30px 0;font-size:13px;color:var(--mut);text-align:center}
+label{display:block;font-size:14px;font-weight:700;margin:16px 0 6px}
+input,textarea,select{width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:#0b1d2a;color:var(--snow);font:16px inherit;font-family:inherit}
+textarea{min-height:90px;resize:vertical}
+.bar{display:flex;gap:6px;margin-bottom:22px}.bar i{flex:1;height:5px;border-radius:9px;background:var(--line)}.bar i.on{background:var(--gold)}
+.opt{display:grid;grid-template-columns:1fr 1fr;gap:12px}.opt button{background:none;border:2px solid var(--line);border-radius:14px;padding:20px;color:var(--snow);font:700 16px inherit;font-family:inherit;cursor:pointer}.opt button.on{border-color:var(--gold);background:#e9bd6318}
+.person{border:1px dashed var(--line);border-radius:12px;padding:4px 16px 16px;margin-top:14px}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.total{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:22px;padding-top:14px;font-weight:700;font-size:20px}
+.err{color:#ff9c9c;margin-top:12px;min-height:1px}
+.check{display:flex;gap:10px;font-weight:400;align-items:flex-start}.check input{width:auto;margin-top:5px}
+.qr{display:block;width:230px;margin:18px auto;background:#fff;padding:10px;border-radius:12px}
+.note{background:#e9bd6318;border:1px solid #e9bd6355;border-radius:10px;padding:12px 14px;margin:14px 0;font-size:14px}
+@media(max-width:760px){.hero .wrap,.grid,.compare{grid-template-columns:1fr}section{padding:40px 0}.letter{transform:none}}

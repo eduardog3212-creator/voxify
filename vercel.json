@@ -2,6 +2,10 @@
   "outputDirectory": "public",
   "functions": { "api/*.js": { "maxDuration": 15 } },
   "rewrites": [
+    { "source": "/noel", "destination": "/noel/index.html" },
+    { "source": "/noel/quiz", "destination": "/noel/quiz.html" },
+    { "source": "/noel/pedido", "destination": "/noel/pedido.html" },
+    { "source": "/noel/admin", "destination": "/noel/admin.html" },
     { "source": "/produto/:slug", "destination": "/produto.html" },
     { "source": "/comprar/:slug", "destination": "/checkout.html" },
     { "source": "/admin", "destination": "/admin.html" },

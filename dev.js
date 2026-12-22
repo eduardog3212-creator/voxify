@@ -14,7 +14,7 @@ http.createServer(async (req, res) => {
     return h(req, res);
   }
   let p = u.pathname;
-  if (p.startsWith('/produto/')) p = '/produto.html'; else if (p.startsWith('/comprar/')) p = '/checkout.html'; else if (p === '/admin') p = '/admin.html'; else if (p === '/pedido') p = '/pedido.html'; else if (p.startsWith('/pagina/')) p = '/pagina.html'; else if (p === '/') p = '/index.html';
+  if (p.startsWith('/produto/')) p = '/produto.html'; else if (p.startsWith('/comprar/')) p = '/checkout.html'; else if (p === '/admin') p = '/admin.html'; else if (p === '/pedido') p = '/pedido.html'; else if (p.startsWith('/pagina/')) p = '/pagina.html'; else if (p === '/') p = '/index.html'; else if (p === '/noel') p = '/noel/index.html'; else if (/^\/noel\/(quiz|pedido|admin)$/.test(p)) p += '.html';
   const f = path.join(__dirname, 'public', p);
   if (!f.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(f)) { res.statusCode = 404; return res.end('404'); }
   res.setHeader('Content-Type', types[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(res);

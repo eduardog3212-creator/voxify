@@ -1,0 +1,55 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Criar o vídeo</title><link rel="stylesheet" href="/noel/style.css"></head><body>
+<header><div class="wrap"><a class="brand" href="/noel">🎄 <span data-marca></span></a><span class="mut">🔒 Compra segura</span></div></header>
+<main class="wrap narrow" style="padding-top:28px;padding-bottom:60px"><div class="card"><div class="bar" id="bar"></div><form id="f" novalidate></form></div></main>
+<script src="/noel/config.js"></script><script src="/noel/common.js"></script><script>
+const Q = new URLSearchParams(location.search);
+const D = { type: Q.get('t') === 'adulto' ? 'adulto' : 'crianca', people: [], sender: '', pride: '', deal: '', extra: '', name: '', whatsapp: '', email: '', consent: false };
+const n0 = Math.min(10, Math.max(1, +Q.get('n') || 1));
+for (let i = 0; i < n0; i++) D.people.push({ name: '', age: '', say: '' });
+let step = 0;
+const price = () => D.type === 'adulto' ? 2990 : 2990 + (D.people.length - 1) * 1000; // só para exibir; o servidor recalcula
+const field = (k, label, ph, type = 'text') => `<label>${label}</label><input type="${type}" data-k="${k}" placeholder="${ph}" value="${esc(D[k])}">`;
+const area = (k, label, ph) => `<label>${label}</label><textarea data-k="${k}" maxlength="300" placeholder="${ph}">${esc(D[k])}</textarea>`;
+const total = () => `<div class="total"><span>Total</span><span>${brl(price())}</span></div>`;
+const STEPS = [
+  () => `<h3>Para quem é o vídeo?</h3><div class="opt" style="margin-top:14px"><button type="button" data-t="crianca" class="${D.type === 'crianca' ? 'on' : ''}">🧒 Criança</button><button type="button" data-t="adulto" class="${D.type === 'adulto' ? 'on' : ''}">🧑 Adulto ou adolescente</button></div>
+    ${D.people.map((p, i) => `<div class="person"><div class="row"><div><label>Nome</label><input data-p="${i}" data-f="name" maxlength="40" value="${esc(p.name)}"></div><div><label>Idade</label><input data-p="${i}" data-f="age" type="number" min="1" max="120" value="${esc(p.age)}"></div></div>
+      <label>Como se pronuncia? (opcional)</label><input data-p="${i}" data-f="say" maxlength="60" placeholder="Ex.: Rafaella = Ra-fa-É-la" value="${esc(p.say)}">
+      ${i ? `<button type="button" class="btn ghost sm" data-del="${i}" style="margin-top:10px">Remover</button>` : ''}</div>`).join('')}
+    ${D.type === 'crianca' && D.people.length < 10 ? '<button type="button" class="btn ghost block" id="add">+ Adicionar outra criança (+ R$ 10,00)</button>' : ''}`,
+  () => `<h3>O recado</h3>${field('sender', 'Quem está mandando?', 'Ex.: a mamãe e o papai')}
+    ${area('pride', 'Do que você tem orgulho nessa pessoa?', 'Ex.: aprendeu a ler este ano')}
+    ${area('deal', D.type === 'crianca' ? 'Algum combinado para o ano que vem? (opcional)' : 'Um desejo para o ano que vem? (opcional)', D.type === 'crianca' ? 'Ex.: dormir na própria cama' : 'Ex.: que venha com muita saúde')}
+    ${area('extra', 'Quer incluir mais alguma coisa? (opcional)', 'Nome do bichinho, presente sonhado, uma lembrança…')}`,
+  () => `<h3>Onde você quer receber?</h3>${field('name', 'Seu nome completo', '')}${field('whatsapp', 'WhatsApp com DDD', '(14) 99999-9999', 'tel')}${field('email', 'E-mail', '', 'email')}
+    <label class="check"><input type="checkbox" data-k="consent" ${D.consent ? 'checked' : ''}><span>Sou responsável pela pessoa citada, ou tenho autorização, e permito o uso destes dados para produzir o vídeo.</span></label>`,
+];
+function render() {
+  $('#bar').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i <= step ? 'on' : ''}"></i>`).join('');
+  $('#f').innerHTML = STEPS[step]() + total() + `<div class="err" id="err"></div><button class="btn block">${step < 2 ? 'Continuar' : 'Ir para o pagamento'}</button>` + (step ? '<button type="button" class="btn ghost block" id="back">Voltar</button>' : '');
+}
+$('#f').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.k) D[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.p !== undefined) D.people[el.dataset.p][el.dataset.f] = el.value;
+});
+$('#f').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.t) { D.type = b.dataset.t; if (D.type === 'adulto') D.people.length = 1; render(); }
+  else if (b.id === 'add') { D.people.push({ name: '', age: '', say: '' }); render(); }
+  else if (b.dataset.del) { D.people.splice(+b.dataset.del, 1); render(); }
+  else if (b.id === 'back') { step--; render(); }
+});
+$('#f').onsubmit = async e => {
+  e.preventDefault();
+  const fail = m => ($('#err').textContent = m);
+  if (step === 0 && D.people.some(p => !p.name.trim() || !(+p.age >= 1 && +p.age <= 120))) return fail('Preencha o nome e a idade.');
+  if (step === 1 && (!D.sender.trim() || !D.pride.trim())) return fail('Conte quem está mandando e o motivo de orgulho.');
+  if (step < 2) { step++; render(); return scrollTo(0, 0); }
+  const b = e.submitter; b.disabled = true;
+  try { const o = await api('/api/noel-order?r=create', D); location.href = `/noel/pedido?c=${o.code}&t=${o.token}`; }
+  catch (x) { fail(x.message); b.disabled = false; }
+};
+render();
+</script></body></html>

@@ -48,7 +48,7 @@ const abandoned = () => OR.filter(o => o.status === 'pending' && !o.has_receipt 
 function draw(sub) {
   const tabs = owner() ? [['dashboard', '📊 Dashboard'], ['orders', '🧾 Pedidos'], ['abandoned', '🛒 Carrinhos abandonados'], ['customers', '👥 Clientes'], ['products', '📦 Produtos'], ['coupons', '🏷️ Cupons'], ['affiliates', '🤝 Afiliados'], ['settings', '⚙️ Configurações'], ['team', '🔑 Equipe'], ['account', '👤 Minha conta']]
     : [['orders', '🧾 Pedidos'], ['abandoned', '🛒 Carrinhos abandonados'], ['customers', '👥 Clientes'], ['account', '👤 Minha conta']];
-  $('#app').innerHTML = `<div class="side"><nav>${tabs.map(([k, l]) => `<button class="${T === k ? 'on' : ''}" data-t="${k}">${l}${k === 'orders' && awaiting() ? `<span class="bdg">${awaiting()}</span>` : ''}</button>`).join('')}</nav><section id="tab"></section></div>`;
+  $('#app').innerHTML = `<div class="side"><nav>${tabs.map(([k, l]) => `<button class="${T === k ? 'on' : ''}" data-t="${k}">${l}${k === 'orders' && awaiting() ? `<span class="bdg">${awaiting()}</span>` : ''}</button>`).join('')}${owner() ? '<a href="/noel/admin" style="padding:10px 14px;font-weight:600;color:var(--mut)">🎄 Pedidos do Noel</a>' : ''}</nav><section id="tab"></section></div>`;
   $('.side nav').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { T = b.dataset.t; draw(); } };
   ({ dashboard, orders, abandoned: tabAbandoned, customers, products, coupons, affiliates, settings, team, account })[T](sub);
 }

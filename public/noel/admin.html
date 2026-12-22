@@ -1,0 +1,33 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Painel de pedidos</title><link rel="stylesheet" href="/noel/style.css"></head><body>
+<header><div class="wrap"><a class="brand" href="/noel">🎄 <span data-marca></span></a><a class="mut" href="/admin">← Painel Voxify</a></div></header>
+<main class="wrap" style="padding-top:28px;padding-bottom:60px"><div id="m"></div></main>
+<script src="/noel/config.js"></script><script src="/noel/common.js"></script><script>
+let ROWS = [];
+const LBL = { pending: 'Aguardando pagamento', paid: 'PAGO — produzir', delivered: 'Entregue', refunded: 'Reembolsado', canceled: 'Cancelado' };
+const call = body => api('/api/noel-admin', body);
+const login = err => ($('#m').innerHTML = `<div class="card narrow center" style="margin:0 auto"><p>${esc(err)}</p><a class="btn block" href="/admin">Entrar no painel do Voxify</a></div>`);
+const briefing = o => `Crie o recado em vídeo do Papai Noel (pedido ${o.code}).\nPúblico: ${o.type === 'adulto' ? 'adulto/adolescente' : 'criança'}\n` +
+  JSON.parse(o.people).map(p => `Nome: ${p.name} (${p.age} anos)${p.say ? ' — pronúncia: ' + p.say : ''}`).join('\n') +
+  `\nQuem envia: ${o.sender}\nOrgulho: ${o.pride}${o.deal ? '\nCombinado/desejo: ' + o.deal : ''}${o.extra ? '\nExtra: ' + o.extra : ''}\nDuração: cerca de 1 minuto. Versões 16:9 e 9:16.`;
+async function load() {
+  try { ROWS = await call(); } catch (e) { return login(e.message); }
+  const paid = ROWS.filter(o => ['paid', 'delivered'].includes(o.status));
+  $('#m').innerHTML = `<div class="grid"><div class="card">A produzir<div class="price">${ROWS.filter(o => o.status === 'paid').length}</div></div><div class="card">Vendas<div class="price">${paid.length}</div></div><div class="card">Faturado<div class="price">${brl(paid.reduce((s, o) => s + o.price_cents, 0))}</div></div></div>
+    <button class="btn ghost block" id="rl">Atualizar</button>` + ROWS.map(o => `<details data-id="${o.id}"><summary>${LBL[o.status]} · #${esc(o.code)} · ${esc(JSON.parse(o.people).map(p => p.name).join(', '))} · ${brl(o.price_cents)}</summary>
+    <p>${new Date(o.created_at).toLocaleString('pt-BR')} · ${esc(o.name)} · ${esc(o.whatsapp)} · ${esc(o.email)}</p>
+    <textarea readonly rows="9">${esc(briefing(o))}</textarea><button class="btn ghost sm" data-a="copy">Copiar briefing</button>
+    <label>Link do vídeo para TV (https)</label><input data-f="video_h" value="${esc(o.video_h)}"><label>Link do vídeo para celular (https)</label><input data-f="video_v" value="${esc(o.video_v)}">
+    <label>Status</label><select data-f="status">${Object.entries(LBL).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <button class="btn sm" data-a="save" style="margin-top:12px">Salvar</button> <button class="btn ghost sm" data-a="wa">Enviar no WhatsApp</button></details>`).join('') + (ROWS.length ? '' : '<p class="center mut">Nenhum pedido ainda.</p>');
+  $('#rl').onclick = load;
+}
+$('#m').addEventListener('click', async e => {
+  const a = e.target.dataset.a; if (!a) return;
+  const d = e.target.closest('details'), o = ROWS.find(x => x.id == d.dataset.id), val = f => d.querySelector(`[data-f=${f}]`).value;
+  if (a === 'copy') { const t = d.querySelector('textarea'); try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } e.target.textContent = 'Copiado ✓'; }
+  if (a === 'save') { try { await call({ id: o.id, status: val('status'), video_h: val('video_h'), video_v: val('video_v') }); load(); } catch (x) { alert(x.message); } }
+  if (a === 'wa') { const n = o.whatsapp.length <= 11 ? '55' + o.whatsapp : o.whatsapp; open(`https://wa.me/${n}?text=` + encodeURIComponent(`Olá, ${o.name.split(' ')[0]}! Seu vídeo do Papai Noel está pronto 🎄\n${location.origin}/noel/pedido?c=${o.code}&t=${o.token}`), '_blank'); }
+});
+load();
+</script></body></html>

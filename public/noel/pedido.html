@@ -1,0 +1,38 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Seu pedido</title><link rel="stylesheet" href="/noel/style.css"></head><body>
+<header><div class="wrap"><a class="brand" href="/noel">🎄 <span data-marca></span></a><span class="mut">🔒 Mercado Pago</span></div></header>
+<main class="wrap narrow" style="padding-top:28px;padding-bottom:60px"><div class="card center" id="m">Carregando…</div></main>
+<script src="/noel/config.js"></script><script src="/noel/common.js"></script><script>
+const P = new URLSearchParams(location.search), ID = { code: P.get('c'), token: P.get('t') };
+let shown = '', timer;
+const help = o => { const l = waLink(`Olá! Meu pedido é #${o.code}. `); return l ? `<a class="btn ghost block" target="_blank" rel="noopener" href="${esc(l)}">Falar no WhatsApp</a>` : ''; };
+const head = o => `<p class="mut">Pedido <b>#${esc(o.code)}</b> · ${brl(o.price_cents)}</p>`;
+async function load() {
+  clearTimeout(timer);
+  let o;
+  try { o = await api('/api/noel-order?r=status', ID); }
+  catch (e) { if (!shown) $('#m').textContent = e.message; else timer = setTimeout(load, 8000); return; }
+  if (o.status !== shown) { shown = o.status; await draw(o); }
+  if (['pending', 'paid'].includes(o.status)) timer = setTimeout(load, o.status === 'pending' ? 5000 : 30000);
+}
+async function draw(o) {
+  const m = $('#m');
+  if (o.status === 'paid') return (m.innerHTML = `<h2>✅ Pagamento confirmado!</h2>${head(o)}<p>Já vamos produzir o seu vídeo. Ele chega no WhatsApp informado e também aparece nesta página. Guarde o link.</p>${CONFIG.prazo ? `<div class="note">${esc(CONFIG.prazo)}</div>` : ''}${help(o)}`);
+  if (o.status === 'delivered') return (m.innerHTML = `<h2>🎁 Seu vídeo está pronto</h2>${head(o)}${o.video_h ? `<a class="btn block" target="_blank" rel="noopener" href="${esc(o.video_h)}">Vídeo para TV</a>` : ''}${o.video_v ? `<a class="btn block" target="_blank" rel="noopener" href="${esc(o.video_v)}">Vídeo para celular</a>` : ''}${help(o)}`);
+  if (o.status !== 'pending') return (m.innerHTML = `<h2>${o.status === 'refunded' ? 'Pedido reembolsado' : 'Pedido cancelado'}</h2>${head(o)}${help(o)}`);
+  m.innerHTML = `<h2>Falta só o pagamento</h2>${head(o)}<div id="pix">Gerando seu Pix…</div><button class="btn ghost block" id="card">💳 Pagar com cartão (até 12x)</button><div class="err" id="err"></div>${help(o)}`;
+  $('#card').onclick = async () => {
+    $('#card').disabled = true;
+    try { const r = await api('/api/noel-order?r=card', ID); if (r.url) location.href = r.url; else load(); }
+    catch (e) { $('#err').textContent = e.message; $('#card').disabled = false; }
+  };
+  try {
+    const p = await api('/api/noel-order?r=pix', ID);
+    if (!p.qr) return load();
+    $('#pix').innerHTML = `<p>Abra o app do banco, escolha <b>Pix → Ler QR Code</b>.</p>${p.qr_b64 ? `<img class="qr" alt="QR Code Pix" src="data:image/png;base64,${esc(p.qr_b64)}">` : ''}
+      <label>Pix copia e cola</label><input id="pc" readonly value="${esc(p.qr)}"><button class="btn block" id="cp">Copiar código</button><div class="note">⏳ Esta tela atualiza sozinha quando o Pix for confirmado.</div>`;
+    $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(p.qr); } catch { $('#pc').select(); document.execCommand('copy'); } $('#cp').textContent = 'Copiado ✓'; };
+  } catch (e) { $('#pix').innerHTML = `<div class="note">${esc(e.message)}</div>`; }
+}
+load();
+</script></body></html>
